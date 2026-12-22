@@ -1,0 +1,22 @@
+import {launch} from './dev/cdp.mjs'
+const b=await launch({headless:true,port:9787,width:1280,height:720})
+try{
+const page=await b.newPage()
+await page.setViewport(1280,720,{dpr:1})
+await page.goto(new URL(process.argv[2]||'斩域3D.html',import.meta.url).href,{waitMs:1050})
+await page.keyPress('KeyY')
+await new Promise(r=>setTimeout(r,500))
+console.log(await page.eval('[warDialog.open,warDialog.clientHeight,warDialog.scrollHeight,warDialog.querySelectorAll("img").length]'))
+await page.screenshot('wardlg.png')
+await page.keyPress('Digit1')
+await new Promise(r=>setTimeout(r,660))
+console.log(await page.eval('[warHero.textContent,load.textContent,prompt.textContent,duelStatus().battle.alive]'))
+await page.keyPress('KeyE')
+await page.screenshot('war-play.png')
+await page.keyPress('Escape')
+await page.eval("document.getElementById('back').click()")
+await page.eval("document.getElementById('warStart').click()")
+await page.eval("document.querySelector('[data-role=\"2\"]').click()")
+console.log(await page.eval('[warHero.textContent,duelStatus().battle.alive]'))
+console.log(page.consoleLogs().filter(x=>x.type==='error'||x.source==='exception').length)
+}finally{await b.close()}

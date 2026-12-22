@@ -306,7 +306,7 @@ terrain(2,(g,p,anim)=>{
  }
 })
 function constrain(v){
- if(royale)return v.clampLength(0,23.56)
+ if(royale)return v.clampLength(0,royale.war?10:23.56)
  if(pick===3)return v.clampLength(0,7.59)
  if(pick===4){
   let k=0
@@ -635,9 +635,9 @@ function generalDress(k,crest,chest,arms,accent,gem,extras){
 
 
 const face=0xffc2a4,boots=0x142034
-function fighter(foe,kind=0){
+function fighter(foe,kind=0,lu=false){
  const root=group(scene),hips=group(root,0,.94,0),chest=group(hips),head=group(chest,0,.851,0)
- const [hair,light,low,accent,cloth,gem]=!foe?[0xe4eff9,0xfffafa,0x92b3d7,0x04767b,0xfff4de,'!#87fff4']:[
+ const [hair,light,low,accent,cloth,gem]=lu?[0x211528,0x513143,0x100e1c,0x99151d,0x20131b,"!#ff7435"]:!foe?[0xe4eff9,0xfffafa,0x92b3d7,0x04767b,0xfff4de,'!#87fff4']:[
  [0x24203b,0x493856,0x18152e,0xad193b,0x301932,'!#ff6a66'],
  [0x5360cf,0x9ab3ff,0x363588,0x6434a7,0xcfdbff,'!#f7a4ff'],
  [0xe57732,0xffb76d,0x9d3823,0x842934,0x19172c,'!#ffcd70'],[0x584062,0xf1bdb9,0x30213e,0x465798,0xffe2bf,'!#ffc6d8'],[0x193236,0x26847a,0x162333,0x116441,0x234035,'!#88ffcd'],[0x55222c,0xd03c21,0x211a2f,0xa52d22,0x292430,'!#ff994f']][kind]
@@ -817,7 +817,7 @@ function fighter(foe,kind=0){
      fillet(feather,gold,.003,[[0,0,.014],[0,.072,.016],[0,.18,.012]])
    }
    brooch(crest,-.175,.117,.137,.98,gem)
- }else if(kind===2){
+ }else if(kind===2&&!lu){
    for(let j=-4;j<=4;j++){
      const a=j*.32
      const holder=group(crest,.192*sin(a),.243+.018*cos(a*2),.16*cos(a))
@@ -895,7 +895,7 @@ function fighter(foe,kind=0){
  const ribbon=ribbonMesh(foe);if(kind){ribbon.material.color.set(gem.slice(1));fx.material.color.set(gem.slice(1));trail.material.color.set(gem.slice(1))}
  return {second,extras,kind,skirt,ribbon,trail,foe,root,hips,chest,head,legs,arms,coat,locks,sword,indicator,fx,x:root.position,hp:100,action:'idle',age:0,dir:0,walk:0,speed:0,stun:0,cool:0,chain:0,evade:V(),guard:0}
 }
-const p=fighter(false),roster=[0,1,2,3,4,5].map(i=>fighter(true,i))
+let p=fighter(false);const roster=[0,1,2,3,4,5].map(i=>fighter(true,i))
 for(const a of [p,...roster])wardrobe(a)
 let e=roster[0],pick=0,tour=false,roundLog=[],matchTotals={parry:0,dodge:0}
 const profiles=[
@@ -920,9 +920,123 @@ const rivals=[
 ]
 let royale=null
 function bossNamePhase(a){return ['昭烈 · 三叠剑','武圣 · 回马刀','燕人 · 当阳怒喝'][a.kind-3]}
+const skillsAI=[
+ {name:'赤羽突袭',cd:6.5,color:0xff6947,reach:3,wind:.72,red:false},
+ {name:'星移错步',cd:7,color:0xbf92ff,reach:3.25,wind:.8,red:false},
+ {name:'焚山震地',cd:9,color:0xff9948,reach:4.15,wind:1.26,red:true},
+ {name:'仁德合击',cd:8,color:0xffaecc,reach:3.25,wind:.74,red:false},
+ {name:'青龙回澜',cd:9,color:0x61ffbc,reach:4.7,wind:1.13,red:true},
+ {name:'长坂贯军',cd:8,color:0xff793a,reach:4.5,wind:1.04,red:true}
+]
+function newMind(a){
+ a.mind={cd:2.6,react:0,seen:null,repeat:0,last:'',armed:0,beats:0}
+ a.special=null;a.tempo=''
+}
+const inDrill=()=>practice&&drill
+const aiRoll=()=>Math.random()
+function chooseTempo(a,base){
+ const m=a.mind
+ if(inDrill()){a.tempo='';return base}
+ let fast=aiRoll()<[.58,.65,.34,.56,.42,.5][a.kind]
+ if(m.repeat>=2)fast=m.last!=='快刀'
+ a.tempo=fast?'快刀':'慢刀'
+ m.repeat=m.last===a.tempo?m.repeat+1:1;m.last=a.tempo
+ return fast?max(a.action==='heavy'?.54:.41,base*.82+aiRoll()*.046):base+.19+aiRoll()*.17
+}
+function tell(a){
+ return a.special?.name||(a.tempo||'')
+}
+function aiThink(a,dt){
+ if(!hostile(a,p)){a.mind.cd-=dt;return}
+ const m=a.mind
+ m.cd-=dt;m.react-=dt;m.armed-=dt
+ if(inDrill()||!p.hp||p.power||p.chain>0||a.cool>0||m.react>0||!['idle','block'].includes(a.action))return
+ if(royale?a.br.break>0||a.br.focus&&a.br.focus!==p:broken>0||opening>0||turn===0||parryCD>0)return
+ if(!['cut','heavy'].includes(p.action)||!p.intent||m.seen===p.intent||p.age<p.intent.delay)return
+ m.seen=p.intent
+ const gap=a.x.distanceTo(p.x),front=cos(a.dir-angle(a,p))>.18
+ if(!front||cos(p.dir-angle(p,a))<.38||gap>max(armsList[weapon][3],weapon===5?8:3.2)+.4)return
+ const ranged=weapon===4||weapon===6||p.charged&&[1,3].includes(weapon)
+ if(p.struck&&!ranged||p.age>p.wind+.075)return
+ const chance=aiRoll(),dodge=[.24,.44,.09,.32,.14,.22][a.kind]+(p.charged||ranged?.15:0)
+ if(chance<dodge){
+  const dir=angle(a,p)
+  let side=aiRoll()<.5?-1:1
+  if(a.x.dot(direction(dir+side*PI*.59))>0)side=-side
+  a.evade.copy(direction(dir+side*PI*.59))
+  act(a,'dash');a.cool=2.15;m.react=1.65
+  if(royale){a.br.block=0;a.br.cd=.43}else ai=.45
+  sound('dodge');record('敌闪避');contact(a,'闪','hit','#59a4cc99')
+ }else if(!ranged&&!p.art&&!pierce(p)&&!p.struck&&gap<=3.55&&p.wind-p.age<.32&&chance<dodge+[.31,.19,.36,.28,.42,.25][a.kind]){
+  m.armed=.34;m.react=2;a.parryTime=.26
+  if(royale){a.br.block=.34;a.br.cd=.36}else ai=max(ai,.36)
+  record('架刀');contact(a,'架','light','#e9bb4688')
+ }
+}
+function catchBlade(a){
+ if(a.mind.armed<=0||p.power||p.art||pierce(p)||!['idle','block'].includes(a.action)||cos(a.dir-angle(a,p))<.12)return false
+ if(royale?a.br.break>0:broken>0||opening>0)return false
+ a.mind.armed=0;a.parryTime=.15
+ act(p,'hurt');p.stun=.26;p.push.copy(direction(a.dir)).multiplyScalar(.35)
+ charge=null;queue='';freeze=.073;record('敌弹反');clash(p,a,'S05');say('被弹开 · 准备反击',.5)
+ if(royale){a.br.cd=.07;a.br.block=0;a.br.focus=p;a.br.think=.5}
+ else{guardHits=0;parryCD=1.55;ai=.06;a.retort=true}
+ return true
+}
+function canCast(a){
+ return !inDrill()&&a.mind.cd<=0&&a.mind.beats>=1
+}
+function announceAttack(a,skill){
+ const m=a.mind
+ m.armed=0;a.signal=false
+ if(!skill){a.wind=chooseTempo(a,a.wind);m.beats++;return}
+ a.special=a.lubu?warAI:skillsAI[a.kind];a.tempo='';m.cd=a.special.cd;m.beats=0
+ a.wind=a.special.wind;record(a.special.name)
+ if(!royale||threatensHero(a))say(a.special.name,.55)
+ streak(a.x.clone().setY(.08),0,0,a.special.color,1.15,0,true)
+}
+const sweeping=a=>!!a.special&&(a.kind===2||a.kind===4)
+const threatensHero=a=>hostile(a,p)&&(a.br.victim===p||a.lubu&&a.x.distanceTo(p.x)<=reachOf(a,a.action==="heavy")+.3||sweeping(a)&&a.x.distanceTo(p.x)<=a.special.reach+.5)
+function techniqueStep(a,b,dt){
+ const s=a.special
+ if(!s||a.struck)return
+ const t=a.age-a.wind
+ const travel=(start,end)=>ease((t-start)/(end-start))-ease((t-dt-start)/(end-start))
+ if(a.kind===0||a.kind===5){
+  const step=(a.kind===0?3.4:4.6)*travel(-.37,-.015)
+  a.x.addScaledVector(direction(a.dir),min(step,max(0,a.x.distanceTo(b.x)-1.45)))
+  if(step>.02)wake(a,direction(a.dir),dt,true)
+ }else if(a.kind===1){
+  const side=direction(a.dir+(a.reverse?1:-1)*PI/2)
+  a.x.addScaledVector(side,3.65*travel(-.78,-.26))
+  if(t<-.24)a.dir=angle(a,b)
+  if(t<-.28)wake(a,side,dt,false)
+ }
+ constrain(a.x)
+ if(t>=0){
+  const at=a.x.clone().setY(.12)
+  if(a.kind===2||a.kind===4){
+   streak(at,0,0,s.color,s.reach,0,true);streak(at.clone().setY(.72),0,0,s.color,s.reach,.06,true)
+   sound('chop')
+  }else{
+   for(const sign of [-1,1])streak(at.clone().setY(1.2).addScaledVector(direction(a.dir),1.36),a.dir,sign*.64,s.color,2.2)
+  }
+ }
+}
+function techniqueHit(a,b){
+ if(!a.special||!b.hp)return
+ if(a.kind===3){
+  const heal=min(a.maxHp-a.hp,royale?6:12)
+  if(heal){a.hp+=heal;contact(a,'+'+heal,'hit','#76df8799')}
+ }
+ if(a.kind===0||a.kind===2||a.kind===5)b.push.copy(direction(angle(a,b))).multiplyScalar(a.kind===2?2.4:1.25)
+}
+
 function rage(a){return a.foe&&a.kind>=3&&a.hp>0&&a.hp<=a.maxHp/2}
 const bossName=(a,heavy)=>a.kind===3?(a.follow?'雌雄连环':heavy?'双剑合璧':'错步剑'):a.kind===4?(a.follow?'回马刀':heavy?'青龙横断':'拖刀斩'):heavy?(rage(a)?'当阳怒喝':'长坂冲阵'):'蛇矛突刺'
 function reachOf(a,heavy){
+ if(a.special)return a.special.reach
+ if(a.lubu)return heavy?4.3:3.85
  if(a.kind===3)return heavy?3.24:2.8
  if(a.kind===4)return heavy?4.34:3.56
  if(a.kind===5)return heavy?rage(a)?4.68:4.24:3.85
@@ -931,6 +1045,8 @@ function reachOf(a,heavy){
 function insideStrike(a,b,heavy){
  const d=a.x.distanceTo(b.x),forward=cos(a.dir-angle(a,b))
  if(d>reachOf(a,heavy))return false
+ if(a.special&&(a.kind===2||a.kind===4))return true
+ if(a.special&&a.kind===5)return forward>0&&abs(sin(a.dir-angle(a,b))*d)<1.05
  if(a.kind===4&&heavy)return forward>-.72
  if(a.kind===5){
    if(heavy&&rage(a))return true
@@ -939,6 +1055,7 @@ function insideStrike(a,b,heavy){
  return forward>.22
 }
 function bossStep(a,b,dt){
+ if(a.special&&a.kind===5)return
  const u=a.age,rel=u-a.wind,heavy=a.action==='heavy'
  const diff=(start,end)=>ease((u-start)/(end-start))-ease((u-dt-start)/(end-start))
  const d=a.x.distanceTo(b.x)
@@ -959,7 +1076,7 @@ function bossLand(a,b){
   if(heavy){streak(at,0,0,0x75ffb5,4.1,0,true);sound('chop')}
   streak(a.x.clone().addScaledVector(direction(a.dir),1.66).setY(1.17),a.dir,.08,0x65ffad,2.37)
  }
- if(a.kind===5&&heavy&&rage(a)){
+ if(a.kind===5&&heavy&&rage(a)&&!a.special){
   for(let j=0;j<3;j++)streak(a.x.clone().setY(.1+j*.04),0,0,0xff8242,4.62-j*.24,j*.05,true)
   sound('superHit');burst(a.x.clone().setY(.16),goldEdge,30)
  }
@@ -972,7 +1089,7 @@ function bossLand(a,b){
 function bladeArt(a,dt){
  const w=a.w,rel=p.age-p.wind
  const reach=w===7?3.2:w===8?4.15:4.36
- const gap=w===7?.17:w===8?.31:.295
+ const gap=p.lubu?.166:w===7?.17:w===8?.31:.295
  const beat=a.beats
  if(w!==8){
   const z=w===7?0:.228
@@ -980,8 +1097,12 @@ function bladeArt(a,dt){
   p.x.addScaledVector(a.axis,min(max(0,p.x.distanceTo(e.x)-1.66),step*(w===7?3.8:4.12)))
  }else{
   p.dir=Math.atan2(a.axis.x,a.axis.z)+TAU*ease((rel+.24)/.67)
+  if(p.lubu){
+   const advance=ease((rel+.25)/.34)-ease((rel+.25-dt)/.34)
+   p.x.addScaledVector(a.axis,min(advance*2.1,max(0,p.x.distanceTo(e.x)-1.6)))
+  }
  }
- if(beat>=2||rel<gap*beat)return
+ if(beat>=(p.lubu?3:2)||rel<gap*beat)return
  a.beats++;p.struck=true;p.multi=beat;sound('whiff')
  const dist=p.x.distanceTo(e.x),close=dist<=reach
  const line=cos(Math.atan2(a.axis.x,a.axis.z)-angle(p,e))
@@ -990,6 +1111,14 @@ function bladeArt(a,dt){
   sound('superHit')
   if(royale)areaHit(p.x,3.5,a.axis,11,37);else if(dist<3.5){artHit(direction(angle(p,e)),11,37);if(e.action==='idle')ai=max(ai,.42)}
  }else if(w===8){
+  if(p.lubu){
+   const radius=beat===2?4.8:3.9
+   streak(p.x.clone().setY(.24+beat*.34),0,0,a.color,radius,0,true)
+   burst(p.x.clone().setY(1),'!#ff7838',16)
+   areaHit(p.x,radius,a.axis,beat===2?26:12,beat===2?58:22)
+   if(beat===2){sound('superHit');recoil(1.1)}
+   return
+  }
   streak(p.x.clone().setY(.15),0,0,a.color,3.93,0,true)
   crescent(p)
   areaHit(p.x,reach,direction(angle(p,e)),beat?26:17,beat?33:24)
@@ -1082,7 +1211,7 @@ function pose(a,t,dt=1/60){
  r.yaw+=yawErr*(1-Math.exp(-dt*19));a.root.rotation.y=r.yaw
  r.phase+=dt*min(15,5+speed*2.41)
  const breath=sin(t*2.7+(a.foe?2:0)),step=sin(r.phase),rev=a.reverse?-1:1
- const rel=u-a.wind,load=attack?ease(u/max(.075,a.wind-(heavy?.136:.09))):0
+ const rel=u-a.wind,load=attack?ease(u/max(.075,(a.tempo==='慢刀'?a.wind*.66:a.wind)-(heavy?.136:.09))):0
  const swing=attack?ease(.5+rel/(heavy?.25:.185)):0
  const release=attack?1-ease((rel-.106)/(a.foe?.46:.246)):0
  const wind=load*(1-swing)*release,cut=swing*release
@@ -1094,7 +1223,7 @@ function pose(a,t,dt=1/60){
  const glide=roll&&!a.foe?sin(PI*clamp(u/.34)):0
  const bank=glide*a.evade.dot(direction(a.dir+PI/2))
  const art=!a.foe&&attack&&a.power&&rite===2?weapon:-1
- const style=attack&&a.kind>=3?a.kind+4:a.kind===2&&heavy?3:attack&&!a.foe&&(!a.power||art!==-1)?weapon:-1
+ const style=a.lubu&&attack&&a.foe?8:attack&&a.kind>=3?a.kind+4:a.kind===2&&heavy?3:attack&&!a.foe&&(!a.power||art!==-1)?weapon:-1
  const dual=style===2||style===7,beat=dual?cos(PI*(rel/(technique===2?.129:style===7?(art===7?.152:.17):art===2?.152:.104)+.52)):0
  const dance=dual?ease(u/.08)*(1-ease((rel-(technique===2?.399:style===7?(a.charged?.34:.17):art===2?.174:a.charged?.32:.11))/.19)):0
  const heft=style===3&&!a.foe?sin(PI*ease(u/(a.wind+.025))):0
@@ -1222,7 +1351,9 @@ function pose(a,t,dt=1/60){
    sweep([.46,1.26,.08],[-.24,1.42,.86],[-.88,1.22,-.33],2.33,-2.42,.21,.02)
  }
  if(style===8){
-   if(art===8)sweep([-.64,.73,.07],[-.18,1.26,.84],[.26,2.02,.18],-2.33,1.88,-.68,1.25)
+   if(a.lubu&&art===8)sweep([-.76,1.64,-.22],[-.09,1.06,.97],[.48,.73,.31],-2.98,2.85,.53,-.26)
+   else if(a.lubu&&heavy)sweep([.25,2.08,-.53],[-.19,1.37,1.04],[-.44,.62,.42],.94,-.74,2.26,-.62)
+   else if(art===8)sweep([-.64,.73,.07],[-.18,1.26,.84],[.26,2.02,.18],-2.33,1.88,-.68,1.25)
    else if(heavy&&!a.foe)sweep([-.19,2.04,-.13],[-.15,1.33,.91],[.24,.76,.62],-.3,.16,2.32,-.36)
    else sweep([-.68,1.31,-.14],[-.17,1.37,.84],[.43,1.11,.17],-2.72,2.64,.23,-.18)
  }
@@ -1249,6 +1380,13 @@ function pose(a,t,dt=1/60){
  if(art===4){hand.y+=air;hand.x-=.17*wind;el-=.33*pass}
  if(art===1){az-=.35*wind;el=.04+.08*cut;hand.y-=.12*wind}
  if(art===6){az+=.68*wind-.37*cut;hand.y+=.3*wind}
+ if(a.special){
+   if(a.kind===4){const spin=ease((rel+.30)/.58);a.root.rotation.y+=TAU*spin;el=lerp(el,.05,wind+cut)}
+   if(a.lubu){a.root.rotation.y+=TAU*ease((rel+.36)/.54);el=.12;hand.y+=.21*wind}
+   else if(a.kind===2){hand.y+=.19*wind;el+=.24*wind}
+   if(a.kind===0){hand.z+=.22*stride;az=lerp(az,.08,stride)}
+   if(a.kind===3){hand.x+=.28*wind;az+=.61*wind}
+ }
  if(state==='menu'&&a.kind===3){az=-2.11;el=.09}
  if(state==='menu'&&(a.kind>=4||!a.foe&&weapon>=8)){az=a.foe?(gallery?-1.91:-2.65):-1.73;el=.235+.04*breath}
  if(state==='menu'&&a.kind===2)el=.295+.015*breath
@@ -1480,7 +1618,7 @@ function visuals(dt){
  }
  const ratio=chargeRatio(),charging=ratio>0&&state==='fight'
  $('load').style.setProperty('--charge',ratio*100+'%')
- const a=armsList[weapon],txt=a[0]+(weapon===4?'  '+ammo+'/3':'')+'　'+(charging?(ratio>=1?'松开 · ':'蓄力 · ')+a[2]:a[1]+' / '+a[2])
+ const a=p.lubu?['方天画戟','横扫','裂甲重劈']:armsList[weapon],txt=a[0]+(weapon===4?'  '+ammo+'/3':'')+'　'+(charging?(ratio>=1?'松开 · ':'蓄力 · ')+a[2]:a[1]+' / '+a[2])
  if($('load').textContent!==txt)$('load').textContent=txt
  cinema=max(0,cinema-dt)
  const k=sin(PI*cinema/.76)
@@ -1501,8 +1639,8 @@ const finishers=[
  ['青龙出水',.34,0x63ffcf,'贴地掠进，龙刃上挑'],
  ['惊雷破阵',.25,0xff8456,'沉肩压步，爆发贯刺']
 ]
-const finName=()=>rite===1?'天坠断月':finishers[weapon][0]
-const finColor=()=>finishers[weapon][2]
+const finName=()=>p.lubu?"鬼神斩":rite===1?'天坠断月':finishers[weapon][0]
+const finColor=()=>p.lubu?0xff6728:finishers[weapon][2]
 const finActive=()=>p.power&&rite===2&&(p.action==='cut'||p.action==='heavy')
 const finStep=(w,t)=>{
  const length=p.startDist,base=p.wind
@@ -1790,7 +1928,54 @@ addEventListener('keydown',()=>setTouch(false),true)
 let state='menu',resumeState='fight',time=0,delay=0,freeze=0,slow=0,notice=0,wins=[0,0],muted=false,queue='',expiry=0,ai=1,turn=0,combo=0,camYaw=0,stats,history=[]
 const direction=y=>V(sin(y),0,cos(y)),angle=(a,b)=>Math.atan2(b.x.x-a.x.x,b.x.z-a.x.z)
 function sound(s){if(!muted)A.play(s)}
-function music(){A.setMusic(muted?'none':state==='fight'?'battle':'title',.55)}
+let kick=0,kickAge=0,kickSide=1,shakeLevel=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1
+function recoil(power,side=1){
+ kick=max(power,kick*Math.exp(-kickAge*19));kickAge=0;kickSide=side
+}
+function shake(dt){
+ if(!kick)return
+ const k=kick*shakeLevel*Math.exp(-kickAge*19)
+ if(kickAge>.24){kick=0;return}
+ cam.rotateX(k*.013*cos(62*kickAge));cam.rotateY(kickSide*k*.009*sin(51*kickAge))
+ cam.rotateZ(kickSide*k*.006*cos(42*kickAge));kickAge+=dt
+ cam.updateMatrixWorld()
+}
+function clash(a,b,id){
+ const heavy=a===p?weapon===3||weapon===8||a.charged:a.kind===2||a.kind===4||a.action==='heavy'
+ id=id||(heavy?'S09':'S01')
+ const perfect=id==='S05',big=id==='S09',n=perfect?30:big?23:10
+ const at=b.x.clone().lerp(a.x,min(.45,.73/max(.01,a.x.distanceTo(b.x)))).setY(1.28)
+ const pan=clamp(at.clone().project(cam).x,-1,1)*.42
+ if(!muted)A.clash(id,pan)
+ freeze=max(freeze,perfect?.094:big?.078:.037)
+ recoil(perfect?1:big?1.13:.42,pan<0?-1:1)
+ for(let i=0;i<n;i++){
+  const f=(i%2?1:-1)*(2+rand()*6),v=V(cos(a.dir)*f+rand()-.5,rand()*6-1,-sin(a.dir)*f+rand()-.5)
+  const m=box(scene,i%3===0?'!#fffbe1':big?'!#ff8736':'!#ffd35a',at.x,at.y,at.z,.023,.023,.12+rand()*.28)
+  m.position.addScaledVector(v,.021);m.lookAt(m.position.clone().add(v));sparks.push({m,v,life:.11+rand()*.21})
+ }
+ if(perfect||big)streak(at,a.dir,.47,0xffdf88,perfect?2.4:1.7,0,false,true)
+ if(perfect)streak(at,a.dir,-.87,0xffffff,1.45,0,false,true)
+}
+function music(){
+ A.setVolume('master',muted?0:1)
+ const track=state==='menu'?'M04':state==='over'?'M05':royale?.war?'M01':royale?(survivors().length<=3?'M02':'M03'):['M02','M02','M01','M03','M01','M03'][pick]
+ A.score(track,state==='pause')
+}
+function unlockScore(){
+ A.init();A.resume();music()
+ window.removeEventListener('pointerdown',unlockScore,true)
+ window.removeEventListener('keydown',unlockScore,true)
+}
+window.addEventListener('pointerdown',unlockScore,true)
+window.addEventListener('keydown',unlockScore,true)
+window.addEventListener('keydown',ev=>{
+ if(ev.code==='KeyH'&&!ev.repeat&&!ev.ctrlKey&&!ev.altKey){
+  shakeLevel=shakeLevel===1?.45:shakeLevel?0:1
+  say('镜头震动 · '+(shakeLevel===1?'标准':shakeLevel?'轻微':'关闭'),1)
+ }
+})
+
 function say(s,t=.75){$('toast').textContent=s;notice=t}
 // Practice is isolated from campaign progression and win records.
 let practice=false,drill=0,session={},timingUntil=0
@@ -1877,18 +2062,18 @@ function combatHUD(dt){
  phase.hidden=pick<3||!!royale
  if(!phase.hidden){
    const cast=['cut','heavy'].includes(e.action)&&!e.struck
-   const text=(rage(e)?'二阶':'一阶')+'　'+(cast?bossName(e,e.action==='heavy'):rage(e)?bossNamePhase(e):profiles[pick].style)
+   const text=(rage(e)?'二阶':'一阶')+'　'+(cast?e.special?.name||bossName(e,e.action==='heavy'):rage(e)?bossNamePhase(e):profiles[pick].style)
    if(phase.textContent!==text)phase.textContent=text
    phase.classList.toggle('enraged',rage(e))
  }
- const spec=arts[weapon]
+ const spec=p.lubu?warArt:arts[weapon]
  readyMeter('artTime',(touch?'技':'E')+' '+spec.name,artCD>0?Math.ceil(artCD*10)/10:0,spec.cd)
  $('artPad').textContent=artCD>0?Math.ceil(artCD):'技'
  $('artPad').classList.toggle('spent',artCD>0)
  readyMeter('guardTime',touch?'格':'L 弹刀',p.guard,.5)
  readyMeter('evadeTime',touch?'闪':'K 闪避',p.cool,.87)
  $('timing').hidden=!practice||time>timingUntil
- const heavy=e.action==='heavy',active=(heavy||e.action==='cut')&&!e.struck&&(!royale||e.br.victim===p)
+ const heavy=e.action==='heavy',active=(heavy||e.action==='cut')&&!e.struck&&(!royale||threatensHero(e))
  const pt=e.x.clone().setY(1.91).project(cam),off=pt.z>1||pt.z< -1||abs(pt.x)>.96
  const cue=$('cue')
  cue.hidden=!active&&!off
@@ -1914,21 +2099,24 @@ function mode(m){
  $('keys').hidden=touch||menu&&m!=='menu';$('back').hidden=m==='menu'
  if(royale&&menu){brPanel(m);say('');$('prompt').textContent=''}else if(menu){
  $('title').textContent=m==='menu'?'斩域':m==='pause'?'暂停':wins[0]>wins[1]?'胜出':'惜败'
- $('desc').innerHTML=m==='menu'?'三局两胜　·　近身剑斗':m==='pause'?'金刀将至按 L 弹刀<br>红刀将至按 K 完美闪避<br>F 切换视角 · 移动鼠标转向':wins.join('　比　')+'<br>弹刀 '+stats.parry+'　完美闪避 '+stats.dodge
+ $('desc').innerHTML=m==='menu'?'三局两胜　·　近身剑斗':m==='pause'?'金刀将至按 L 弹刀<br>红刀将至按 K 完美闪避<br>F 切换视角 · H 调节震动':wins.join('　比　')+'<br>弹刀 '+stats.parry+'　完美闪避 '+stats.dodge
  $('go').textContent=m==='menu'?'拔 刀 入 阵':m==='pause'?'继 续':'再 战 一 场'
  panelView(m);showResults(m);say('');$('prompt').textContent=''
  }
  music()
 }
-function act(a,m){if(!a.foe)a.art=null;if(a.foe&&m!=='cut'&&m!=='heavy')blinking=false;if(a.velocity&&m!=='idle')a.velocity.setScalar(0);a.action=m;a.age=0;a.struck=false;a.speed=0}
+function act(a,m){
+ if(a.foe){a.special=null;a.tempo='';if(a.mind)a.mind.armed=0}
+ else if(m==='cut'||m==='heavy')a.intent={delay:.105+aiRoll()*.064}
+ if(!a.foe)a.art=null;if(a.foe&&m!=='cut'&&m!=='heavy')blinking=false;if(a.velocity&&m!=='idle')a.velocity.setScalar(0);a.action=m;a.age=0;a.struck=false;a.speed=0}
 let wards=3,pressure=0,opening=0
 let landingLead=.32,parryCD=0,guardHits=0,guardTimer=0,poise=100,maxPoise=100,broken=0,regenWait=0,blinkCD=0,away=0,blinking=false,landed=false
 function guarding(){
  if(royale)return e.br.block>0&&e.br.break<=0
- return broken<=0&&opening<=0&&e.action!=='down'&&e.action!=='dash'&&e.action!=='hurt'
+ return !(e.special&&e.struck)&&broken<=0&&opening<=0&&e.action!=='down'&&e.action!=='dash'&&e.action!=='hurt'
 }
 function postureHUD(){
- const ready=guardHits+(weapon===2||weapon===7||weapon===9&&p.charged?.5:weapon===3||weapon===8||weapon===5?2:1)>=3&&parryCD<=0&&guardTimer>0&&guarding();const label=broken>0?'破防 '+broken.toFixed(1)+'s':opening>0?'反击窗口':(ready?'将弹反 · ':pressing()?'强攻 · ':'韧性 ')+Math.ceil(poise)+' / '+maxPoise
+ const ready=!royale&&e.action==='idle'&&guardHits+(weapon===2||weapon===7||weapon===9&&p.charged?.5:weapon===3||weapon===8||weapon===5?2:1)>=3&&parryCD<=0&&guardTimer>0&&guarding();const label=broken>0?'破防 '+broken.toFixed(1)+'s':opening>0?'反击窗口':(ready?'将弹反 · ':pressing()?'强攻 · ':'韧性 ')+Math.ceil(poise)+' / '+maxPoise
  const bar=$('poise')
  if(bar.textContent!==label)bar.textContent=label
  bar.style.setProperty('--left',100*(broken>0?broken/1.42:poise/maxPoise)+'%')
@@ -1958,7 +2146,7 @@ function pursuit(){
  e.lastHeavy=wards===2||wards!==1&&(pick===2?!e.lastHeavy:turn%3===0)
  slash(e,e.lastHeavy)
  landingLead=e.lastHeavy?.48:.32;blinking=true;landed=false;away=0;blinkCD=[3.3,2.8,3.65,3.1,4.1,3.36][pick]
- e.wind=e.lastHeavy?(pick===2?1.03:.82):.66;ai=e.wind+.7
+ e.wind=max(.6,e.wind);ai=e.wind+.7
  record('闪现追击');say(e.lastHeavy?'追击 · 红刀':'追击 · 金刀',.43)
  streak(e.x.clone().setY(.09),0,0,0xcf8bff,1.75,0,true)
 }
@@ -2009,7 +2197,7 @@ function resetArt(){
 }
 function useArt(){
  queue='';charge=null;loaded=false
- const w=weapon,spec=arts[w]
+ const w=weapon,spec=p.lubu?warArt:arts[w]
  if(artCD>0||w===6&&(shots.length||emissions.length))return
  const axis=direction(p.dir),side=direction(p.dir+PI/2)
  const dist=p.x.distanceTo(e.x)
@@ -2165,6 +2353,7 @@ function tickArt(dt){
 }
 
 function reset(){
+ newMind(e)
  resetArt();cleanFX()
  for(const s of shots)recycleShot(s)
  shots.length=emissions.length=0;p.execution=null;ammo=3;visuals(1);refill=0;cinema=0;charge=null;p.charged=false
@@ -2174,7 +2363,7 @@ function reset(){
 
  for(let s of sparks){scene.remove(s.m);}sparks.length=0;
  for(const a of [p,e]){act(a,'idle');a.wind=0;a.struck=false;a.hp=a.maxHp=a.foe?rivals[pick].hp:100;a.cool=a.guard=a.chain=a.last=0;a.x.set(0,0,a.foe?-2.7:2.7);a.dir=a.foe?0:PI;a.walk=0;a.deflect=null;a.motion=null;a.legs.forEach(l=>l.plant=null);a.parryTime=0;a.push=V();a.velocity=V()}
- cam.userData.focus=null;camYaw=0;freeze=slow=0;ai=1.25;combo=0;turn=0;queue='';delay=0
+ cam.userData.focus=null;camYaw=0;kick=freeze=slow=0;ai=1.25;combo=0;turn=0;queue='';delay=0
  p.inDanger=false;e.follow=false;e.inDanger=false;pose(p,time);pose(e,time); $('enemy').textContent=profiles[pick].name+' · '+profiles[pick].id;bars()
 }
 // Last survivor. All positions and loot are in world coordinates. No shared duel scores.
@@ -2187,15 +2376,16 @@ const nameplates=roster.map(a=>{
 function showPlates(){
  for(const [i,b] of roster.entries()){
   const el=nameplates[i],point=b.x.clone().setY(2.9).project(cam)
+  el.textContent=fighterName(b);el.classList.toggle('friend',!hostile(p,b))
   el.hidden=b.br.dead||point.z>1||point.z< -1||Math.abs(point.x)>.94||point.y>.56||point.y<-.74
   if(el.hidden)continue
   el.style.left=50+point.x*50+'%';el.style.top=50-point.y*50+'%'
   el.classList.toggle('marked',b===e)
-  el.style.setProperty('--hp',b.hp+'%')
+  el.style.setProperty('--hp',100*b.hp/b.maxHp+'%')
   el.style.setProperty('--armor',b.br.armor/60*100+'%')
  }
 }
-const fighterName=a=>a===p?'白龙':profiles[a.kind].name
+const fighterName=a=>a.br?.name||(a===p?'白龙':profiles[a.kind].name)
 const battleRoot=group(scene),battleFloor=group(battleRoot),lootRoot=group(battleRoot)
 battleRoot.visible=false
 // 逐鹿台：计时只使用战斗时钟，暂停、慢动作和重开不会串局。
@@ -2346,7 +2536,7 @@ function renderRelics(){
   }else{
    const el=nameplates[i-1]
    const flag=down?'重生':guard?'护身':tags.map(([k])=>['风','力','血','刀','甲'][k-WIND]).join('')
-   const label=fighterName(a)+(flag?' · '+flag:'')
+   const label=fighterName(a)+(a.special&&!a.struck?' '+a.special.name:'')+(flag?' · '+flag:'')
    if(el.textContent!==label)el.textContent=label
   }
  }
@@ -2508,7 +2698,7 @@ function maintainSupplies(dt){
 }
 
 function brSelect(a){
- if(!a||a===p||a.hp<=0)return
+ if(!a||a===p||a.hp<=0||!hostile(p,a))return
  if(e!==a){
   if(e.br)e.br.wards=wards
   e=a;pick=a.kind;wards=e.br.wards
@@ -2516,7 +2706,142 @@ function brSelect(a){
   seals()
  }
 }
-function startBR(){
+// 虎牢关：独立角色与兵器，复用现有骨骼及动作混合器。
+function warlord(a){
+ a.lubu=true
+ const red=0xb21521,bronze=0xf4b343,black=0x201827,hot='!#ff6025'
+ const crown=group(a.head,0,.16,0)
+ for(const s of [-1,1]){
+  const plumeRoot=group(a.head,s*.12,.22,-.02)
+  a.extras.push({node:plumeRoot,s,base:-.08,tilt:-.04})
+  const path=t=>[s*(.04+.44*t),.67*sin(t*3.28),-1.13*t*t-.12*t]
+  const points=Array.from({length:33},(_,i)=>path(i/32))
+  fillet(plumeRoot,bronze,.012,points)
+  for(let i=1;i<=32;i++){
+   const [x,y,z]=points[i]
+   const tuft=oval(plumeRoot,i%6===0?black:i%6===1?0xe2421e:red,x,y,z,.047,.115,.032)
+   tuft.rotation.x=Math.atan2(z-points[i-1][2],y-points[i-1][1])
+  }
+  fillet(plumeRoot,bronze,.006,points.map(([x,y,z])=>[x+s*.042,y,z]))
+  batch(plumeRoot)
+  cone(crown,bronze,s*.124,.062,.162,.003,.065,.21,5).rotation.z=-s*.52
+  const pauldron=group(a.arms[s>0?1:0].arm)
+  for(let j=0;j<3;j++){
+   oval(pauldron,black,0,.04-j*.074,0,.219-j*.017,.105,.218)
+   oval(pauldron,bronze,0,.006-j*.074,0,.222-j*.017,.062,.219)
+  }
+  cone(pauldron,bronze,s*.12,.125,0,.002,.082,.24,5).rotation.z=-s*.8
+  batch(pauldron)
+  const cape=group(a.chest,s*.129,.42,-.155)
+  loft(cape,red,[[.02,.116,.04],[-.45,.163,.034,s*.04,-.1],[-1.05,.19,.025,s*.094,-.26],[-1.28,.018,.01,s*.19,-.32]],10)
+  a.extras.push({node:cape,s,base:.13,tilt:.035})
+ }
+ oval(crown,bronze,0,.066,.202,.095,.135,.045);oval(crown,hot,0,.066,.238,.057,.081,.023);batch(crown)
+ const g=a.sword
+ g.clear();g.scale.setScalar(1)
+ function shaft(z,len,r,col){cone(g,col,0,0,z,r,r,len,12).rotation.x=PI/2}
+ shaft(.49,2.51,.034,black)
+ for(let i=0;i<17;i++)shaft(-.7+i*.141,.022,.04,bronze)
+ for(const z of [-.77,1.11,1.63])shaft(z,.12,.065,bronze)
+ cone(g,0xfbf5d6,0,0,1.88,.001,.108,.8,4).rotation.x=PI/2
+ for(const s of [-1,1]){
+  const path=[[0,0,1.09],[0,s*.19,1.22],[0,s*.264,1.47],[0,s*.2,1.71],[0,s*.09,1.89]]
+  const edge=new T.Shape()
+  edge.moveTo(1.08,0);edge.bezierCurveTo(1.19,s*.36,1.63,s*.44,1.96,s*.101)
+  edge.bezierCurveTo(1.56,s*.271,1.31,s*.192,1.08,0)
+  const steel=shape(g,new T.ExtrudeGeometry(edge,{depth:.032,bevelSize:.009,bevelThickness:.009,bevelSegments:2}),0x672336,.016,0,0)
+  steel.rotation.y=-PI/2
+  fillet(g,bronze,.026,path)
+  fillet(g,0xffedc2,.022,path.map(([x,y,z])=>[x,y*1.16,z]))
+  fillet(g,red,.033,[[0,0,1.36],[0,s*.12,1.43],[0,s*.25,1.47]])
+  fillet(g,hot,.011,[[0,0,1.64],[0,s*.044,1.77],[0,0,2.23]])
+  plume(g,red,[[0,0,1.09,.052],[.04,s*.15,.89,.068],[0,s*.16,.59,.003]])
+ }
+ oval(g,hot,0,0,1.442,.104,.092,.094)
+ batch(g);a.root.scale.setScalar(1.16)
+ a.ribbon.material.color.set(0xff6025)
+}
+const namesWar=['吕布','刘备','关羽','张飞'],kitsWar=[8,7,8,9]
+const warArt={...arts[8],name:'无双乱舞',cd:7,color:0xff5729}
+const warAI={name:'辕门裂地',wind:1.04,reach:4.65,red:true,cd:5.6,color:0xff5729}
+const modelsWar=new Map()
+function hideActor(a){a.root.visible=a.fx.visible=a.ribbon.visible=a.trail.visible=false}
+function warModel(role,cpu=false){
+ const id=cpu?4:role
+ if(!modelsWar.has(id)){
+  const actor=fighter(true,role+2,!role)
+  if(!role)warlord(actor)
+  wardrobe(actor)
+  if(!cpu){actor.foe=false;actor.kind=0;actor.indicator.visible=false}
+  modelsWar.set(id,actor)
+ }
+ return modelsWar.get(id)
+}
+const hostile=(a,b)=>!royale?.war||a.br.side!==b.br.side
+function prepareWar(r,role){
+ r.war=true;r.role=role;r.radius=10;r.hero=p;r.old=roster[2];r.nextSwing=0
+ hideActor(p);hideActor(roster[2])
+ p=cast[0]=warModel(role)
+ if(role)roster[2]=cast[3]=warModel(0,true)
+ weapon=kitsWar[role]
+ p.execution=null;p.inDanger=p.turned=false;p.last=0;p.sight=null;p.intent=null;p.multi=0;p.wake=false
+ artCD=0;safeRing.visible=barrier.visible=false
+ document.body.classList.add('war');$('warHero').textContent=namesWar[role]
+}
+function deployWar(r){
+ for(const [i,a] of cast.entries()){
+  const role=i?i-3:r.role,d=a.br
+  if(i&&(role<0||role===r.role)){
+   d.dead=true;a.hp=0;a.age=10;hideActor(a);continue
+  }
+  d.side=role?1:0;d.name=namesWar[role];d.armor=0;d.w=kitsWar[role]
+  a.hp=a.maxHp=role?[0,128,160,145][role]+(i?0:42):i?640:365
+  d.max=d.poise=role?76:155
+  const side=r.role?1:-1
+  a.x.set(role?(role-2)*3.1:0,0,side*(role?(role===2?3.8:2.65):-3.8))
+  a.dir=a.x.z>0?PI:0;a.walk=0;a.stun=0;a.last=0;a.motion=null
+  d.cd=.14+role*.37
+  pose(a,time)
+ }
+ e=roster[r.role?2:4];pick=e.kind;maxPoise=poise=e.br.max;wards=3
+ camYaw=angle(p,e)-PI;cam.userData.focus=null
+ $('prompt').textContent='E 技能 · C 切换敌将'
+ music();say('三英战吕布 · '+fighterName(p),1.55)
+}
+function endWar(a){
+ const r=royale
+ if(a!==p&&roster.some(b=>b.hp&&hostile(p,b))){
+  if(a===e){p.chain=0;r.hold=0;brSelect(closestTo(p))}
+  return
+ }
+ r.rank=a===p?2:1;wins=r.rank===1?[1,0]:[0,1]
+ mode('over');sound(r.rank===1?'victory':'defeat')
+}
+function warPanel(r,stopped){
+ $('sub').textContent='虎牢关　·　三英战吕布'
+ $('title').textContent=stopped?'暂停':r.rank===1?'大捷':'败阵'
+ $('desc').innerHTML=fighterName(p)+'　·　'+(p.lubu?'方天画戟':armsList[weapon][0])+'<br>'+(stopped?(p.lubu?'击败三英　C 切换敌将':'与义兄弟合击吕布')+'<br>E '+(p.lubu?warArt:arts[weapon]).name+'　K 闪避　L 弹刀':'击败 '+r.kills+' 人　·　用时 '+Math.floor(r.seconds)+' 秒')
+ $('recap').textContent='弹刀 '+stats.parry+'　完美闪避 '+stats.dodge
+}
+function warHUD(r){
+ $('health').textContent='生命 '+p.hp+' / '+p.maxHp
+ $('enemy').textContent=fighterName(e)+'　'+e.hp+' / '+e.maxHp
+ $('blue').style.width=100*p.hp/p.maxHp+'%';$('red').style.width=100*e.hp/e.maxHp+'%'
+ $('score').innerHTML='三英战吕布<small>'+(r.role?'合击吕布':'独战三英')+'　·　'+Math.floor(r.seconds)+' 秒</small>'
+ $('zoneTxt').textContent=roster.filter(a=>a.br.side===1).map(a=>fighterName(a)+' '+(a.hp||'败')).join('　')
+ $('zoneTxt').classList.remove('out')
+ if(p.chain<=0){
+  const danger=roster.filter(a=>a.hp&&hostile(p,a)&&threatensHero(a)&&!a.struck&&['heavy','cut'].includes(a.action)).sort((a,b)=>a.wind-a.age-b.wind+b.age)[0]
+  $('prompt').textContent=danger?fighterName(danger)+' · '+(danger.action==='heavy'?'红刀 闪避':'金刀 弹刀'):p.lubu?'方天画戟　·　C 切换敌将':'与友军合击吕布'
+ }
+}
+const warDialog=$('warDialog')
+$('warStart').onclick=()=>warDialog.showModal()
+$('warClose').onclick=()=>warDialog.close()
+warDialog.querySelectorAll('[data-role]').forEach(btn=>btn.onclick=()=>{warDialog.close();startBR(+btn.dataset.role)})
+
+
+function startBR(role=null){
  const menuPick=royale?.previous??pick,startWeapon=royale?.kit??weapon
  if(royale)leaveBR()
  if(!lootModels.length)openField()
@@ -2527,8 +2852,10 @@ function startBR(){
  scene.fog.color.set(0x935d54);scene.fog.density=.016
  sun.color.set(0xffead5);rim.color.set(0x9ed6ff)
  document.body.classList.add('royale');$('battleUI').hidden=false
+ if(Number.isInteger(role))prepareWar(royale,role)
  for(const [i,a] of cast.entries()){
   const heading=i*TAU/7
+  if(i)newMind(a)
   a.br={armor:24,gifts:Array(9).fill(0),collected:[],rise:0,guardUntil:0,resupply:0,kills:0,w:i?[0,1,3,7,8,9][i-1]:weapon,cd:.42+rand()*.88,goal:null,focus:null,think:0,wards:3,max:72,poise:72,break:0,stagger:0,burn:0,block:0}
   a.hp=a.maxHp=100
   act(a,'idle');a.root.visible=true;a.motion=null;a.push=V();a.velocity=V();a.guard=a.chain=a.cool=a.parryTime=a.wind=0
@@ -2537,16 +2864,23 @@ function startBR(){
   a.legs.forEach(l=>l.plant=null)
   if(i)pose(a,time)
  }
- laySupplies()
+ if(!royale.war)laySupplies()
  camYaw=0;cam.userData.focus=null;lockedView=true;$('lock').textContent='F · 锁定';syncMouse()
+ if(royale.war)return deployWar(royale)
  e=roster[0];pick=0;maxPoise=poise=72
  wards=3;seals();bars()
  $('prompt').textContent='物资靠近拾取　·　X 换武器'
- say('逐鹿台 · 七人争雄',1.8)
+ music();say('逐鹿台 · 七人争雄',1.8)
 }
 function leaveBR(){
  const r=royale
  if(!r)return
+ if(r.war){
+  hideActor(p);p.br=null;hideActor(roster[2])
+  p=cast[0]=r.hero;roster[2]=cast[3]=r.old
+  safeRing.visible=barrier.visible=p.root.visible=true
+  document.body.classList.remove('war');$('warHero').textContent='白龙 · GPT'
+ }
  royale=null;lockedView=r.locked;$('lock').textContent=lockedView?'F · 锁定':'F · 自由';syncMouse()
  lootRoot.clear();battleRoot.visible=false
  document.body.classList.remove('royale');$('battleUI').hidden=true
@@ -2581,8 +2915,10 @@ function brDeath(a,source){
  a.trail.visible=a.indicator.visible=a.ribbon.visible=a.fx.visible=false
  if(source){source.br.kills++;if(source===p){r.kills++;record('击败'+fighterName(a));sound('superHit')}}
  brFeed((source?fighterName(source):'界外')+'　击败　'+fighterName(a))
+ if(r.war)return endWar(a)
  if(a!==p&&survivors().length>1)dropTrophy(a)
  const alive=survivors()
+ if(alive.length===3&&a!==p)music()
  if(a===p||alive.length===1){
   if(a!==p&&p.br.rise)standUp(p)
   r.rank=a===p?alive.length+1:1
@@ -2603,10 +2939,11 @@ function brPanel(m){
  if(!stopped&&p.br.collected.length)$('recap').innerHTML+='<br>获得　'+[...new Set(p.br.collected)].join(' · ')
  $('go').textContent=stopped?'继续':'再来一场'
  $('again').hidden=!stopped;$('again').textContent='重新入场'
+ if(r.war)warPanel(r,stopped)
 }
 function closestTo(a){
  let best=null,dist=Infinity
- for(const b of cast)if(a!==b&&b.hp>0){
+ for(const b of cast)if(a!==b&&b.hp>0&&hostile(a,b)){
   const d=a.x.distanceToSquared(b.x)
   if(d<dist){best=b;dist=d}
  }
@@ -2614,24 +2951,38 @@ function closestTo(a){
 }
 function nextTarget(){
  if(!p.hp||p.chain>0||p.art||p.power&&['heavy','cut'].includes(p.action))return
- const list=roster.filter(a=>a.hp>0).sort((a,b)=>a.x.distanceTo(p.x)-b.x.distanceTo(p.x))
+ const list=roster.filter(a=>a.hp>0&&hostile(p,a)).sort((a,b)=>a.x.distanceTo(p.x)-b.x.distanceTo(p.x))
  brSelect(list[(list.indexOf(e)+1)%list.length]);royale.hold=3.2
  say('锁定 · '+fighterName(e),.45)
 }
 function brDamage(a,b,amount,impact,block=false,fin=null){
- if(b.hp<=0||state!=='fight'||protectedNow(b))return
+ if(!hostile(a,b)||b.hp<=0||state!=='fight'||protectedNow(b))return
+ if(royale.war){
+  if(b.br.break>0)block=false
+  // 虎牢关：反击、战技与蓄力可破阵，持续正面轻击会被架住。
+  if(a===p&&b.foe&&!fin&&!p.power&&!p.art&&b.br.break<=0&&b.action!=='hurt'){
+   const front=cos(b.dir-angle(b,p))>-.18
+   if(front&&!p.charged){
+    block=true
+    impact=Math.ceil(impact*.23)
+   }else if(p.charged)impact+=21
+  }
+  if(a.lubu)amount=Math.round(amount*(a===p?1.08:a.special?1.52:1.24))
+  else if(a!==p)amount=Math.max(1,Math.round(amount*(b===p?.94:.59)))
+ }
  if(hasRelic(a,MIGHT))amount=Math.round(amount*1.25)
+ let crushed=false
  const d=b.br
  // 齐备的架势能让人机顶住轻击出手，伤害仍按命中结算。
  const committed=b.foe&&d.break<=0&&['cut','heavy'].includes(b.action)&&!b.struck&&!fin&&!p.chain
- if(committed&&a===p){
+ if(committed&&a===p&&(!royale.war||!block)){
   d.poise=max(0,d.poise-impact)
   if(!d.poise){d.break=1.35;record('击破韧性');session.breaks++;sound('superHit')}
  }
  if(block&&d.break<=0){
    d.poise-=impact
-   if(d.poise<=0){d.break=1.35;d.poise=0;block=false;record('破甲');session.breaks++}
-   else amount=max(1,Math.round(amount*.25))
+   if(d.poise<=0){d.break=1.35;d.poise=0;block=false;crushed=true;record('破甲');session.breaks++}
+   else amount=max(1,Math.round(amount*(royale.war&&a===p?.15:.25)))
  }
  d.resupply=max(.88,d.resupply)
  const absorbed=min(d.armor,Math.floor(amount*.63))
@@ -2644,17 +2995,18 @@ function brDamage(a,b,amount,impact,block=false,fin=null){
   const enemy=b===p?a:b
   if(!e.hp||b===p&&royale.hold<=0&&!p.chain&&!p.art&&!['heavy','cut'].includes(p.action))brSelect(enemy)
   if(a===p){
-   if(actual)hitReport(b,actual,false,false,!!fin,0,false,fin)
+   if(actual)hitReport(b,actual,!!(royale.war&&block),crushed,!!fin,0,false,fin)
    if(weapon===2)p.cool=max(0,p.cool-.18)
    record('命中')
   }else{session.taken+=actual;if(actual)contact(p,'−'+actual,'hurt','#c2312a94');charge=null}
-  freeze=fin?.067:block?.017:.034;sound(block?'guardPing':fin?'execute':'slice')
+  freeze=fin?.067:block?.017:.034;if(crushed)clash(a,b,'S09');else if(block)clash(a,b);else{recoil(fin?1:.38);sound(fin?'execute':'slice')}
   burst(b.x.clone().setY(1.18),block?goldEdge:iceEdge,12)
  }
  if(!b.hp)return fatalHit(b,a)
- if(!block&&(!committed||d.break>0)&&(d.stagger<=0||d.break>0)){
+ if(!block&&!(b===p&&p.lubu&&p.art)&&(!committed||d.break>0)&&(d.stagger<=0||d.break>0)){
   act(b,'hurt');b.stun=fin?.39:.205;d.stagger=.68
  }
+ if(a.foe&&loss&&!block)techniqueHit(a,b)
  if(b.foe&&a===p){d.focus=p;d.goal=null;d.think=.71;if(!committed&&!block&&d.break<=0){d.block=.75;d.cd=min(d.cd,.49)}}
  b.push.copy(direction(angle(a,b))).multiplyScalar(block?.04:.24)
 }
@@ -2663,10 +3015,12 @@ function brAttack(shot,fin,part,focus){
  const axis=direction(p.dir),powered=!!fin||!shot&&p.power
  const targets=shot||powered||pierce(p)?[focus]:roster
  for(const b of targets){
+  if(!hostile(p,b))continue
   if(b.hp<=0||state!=='fight'||b.action==='dash'&&b.age<.31)continue
   const ray=b.x.clone().sub(p.x)
   if(!shot&&!pierce(p)&&(ray.length()>(powered?3.55:armsList[weapon][3])||axis.dot(ray.normalize())<(weapon===8?-.38:weapon===9?.82:.22)))continue
   const amount=powered?(fin?fin.damage[part]:36):shot?shot.dmg:p.charged?[37,36,11,43,14,41,23,13,43,13][weapon]:[18,18,11,29,19,21,13,13,28,22][weapon]
+  if(!shot&&catchBlade(b))return
   const blocking=!powered&&b.br.block>0&&cos(b.dir-angle(b,p))>.1
   brDamage(p,b,amount,shot?.impact??[24,27,12,35,12,17,17,12,33,19][weapon],blocking,fin)
   if(fin)finishImpact(fin.w,b.x.clone().setY(1.19),p.dir,part,part===fin.damage.length-1)
@@ -2734,6 +3088,7 @@ function supplyHint(){
 
 function cpuMove(a,dt){
  const d=a.br
+ aiThink(a,dt)
  d.cd-=dt;d.think-=dt;d.block-=dt;a.age+=dt;a.cool-=dt;a.parryTime-=dt
  a.x.addScaledVector(a.push,1-Math.exp(-dt*18));a.push.multiplyScalar(Math.exp(-dt*18))
  if(a.action==='hurt'){if(a.age>a.stun)act(a,'idle');return}
@@ -2741,7 +3096,9 @@ function cpuMove(a,dt){
  if(a.action==='dash'){a.x.addScaledVector(a.evade,dt*7.5);if(a.age>.29)act(a,'idle');return}
  if(a.action==='cut'||a.action==='heavy'){
   const b=d.victim,heavy=a.action==='heavy'
-  if(a.age<a.wind-.23&&b.hp>0)a.dir=angle(a,b)
+  if(a.age<a.wind-(a.special?.37:.23)&&b.hp>0)a.dir=angle(a,b)
+  if(b.hp>0||sweeping(a))techniqueStep(a,b,dt)
+  if(threatensHero(a)&&!a.struck&&!a.signal&&a.age>=a.wind-(heavy?.19:.21)){a.signal=true;sound(heavy?'pulse':'edge')}
   if(d.lunge&&b.hp>0&&a.age<a.wind){
    const step=t=>ease((t-a.wind+.41)/.36)
    a.x.addScaledVector(direction(a.dir),min(max(0,a.x.distanceTo(b.x)-1.95),d.lunge*(step(a.age)-step(a.age-dt))))
@@ -2749,9 +3106,11 @@ function cpuMove(a,dt){
   if(a.kind>=3&&b.hp>0)bossStep(a,b,dt)
   if(!a.struck&&a.age>=a.wind){
    a.struck=true
-   if(b.hp>0&&(insideStrike(a,b,heavy)||b===p&&p.action==='dash'&&p.age<.19&&p.br.dangers?.has(a))){
-    if(b===p)strike(a,b)
-    else if(b.action!=='dash')brDamage(a,b,heavy?26:15,heavy?29:19,b.br.block>0)
+   const victims=sweeping(a)||a.lubu?[...roster,p]:[b]
+   for(const target of victims){
+    if(target===a||!hostile(a,target)||!target.hp||state!=='fight')continue
+    if(target===p){strike(a,p);if(a.action==="hurt")break}
+    else if(insideStrike(a,target,heavy)&&target.action!=='dash')brDamage(a,target,heavy?26:15,heavy?29:19,target.br.block>0)
    }
   }
   if(a.action!=='hurt'&&a.age>a.wind+.32)act(a,'idle')
@@ -2781,17 +3140,23 @@ function cpuMove(a,dt){
  a.dir=angle(a,b)
  const chase=b===p&&dist>reachOf(a,false)-.11&&dist<5.1&&d.cd<=0&&(d.pursuit??0)<royale.seconds
  if(!retreat&&(dist<reachOf(a,false)-.11||chase)&&d.cd<=0){
+  if(royale.war&&!a.lubu){
+   if(royale.seconds<royale.nextSwing){d.block=.14;return}
+   royale.nextSwing=royale.seconds+.49
+  }
   d.lunge=chase?min(3.1,dist-1.85):0
   if(chase)d.pursuit=royale.seconds+4.15
   d.victim=b;d.block=0;d.cd=1.47+rand()*.54
-  const heavy=rand()<.38
+  const skill=canCast(a),heavy=skill?(a.lubu?warAI:skillsAI[a.kind]).red:rand()<.38
+  if(skill)d.lunge=0
   a.fromHand=a.motion?.blade.clone();a.fromAz=a.motion?.az;a.fromEl=a.motion?.el
   a.fx.material.color.set(heavy?0xff2419:0xffc229)
   a.reverse=rand()<.5;act(a,heavy?'heavy':'cut');a.wind=heavy?(a.kind===4?1.03:.89):a.kind===3?.51:.59
-  if(b===p){sound(heavy?'redTell':'telegraph');if(royale.hold<=0&&!p.chain&&!p.art)brSelect(a)}
+  announceAttack(a,skill);d.cd=a.lubu?a.wind+(a.hp<a.maxHp*.5?.36:.62):max(d.cd,a.wind+.55)
+  if(threatensHero(a)){sound(heavy?'redTell':'telegraph');if(royale.hold<=0&&!p.chain&&!p.art)brSelect(a)}
   return
  }
- if(!retreat&&dist<2.78&&b.action==='cut'&&a.cool<=0&&rand()<.036){
+ if(b!==p&&!retreat&&dist<2.78&&b.action==='cut'&&a.cool<=0&&rand()<.036){
   a.evade.copy(direction(a.dir+PI*.68));act(a,'dash');a.cool=2.2;return
  }
  const v=point.clone().sub(a.x).normalize()
@@ -2802,8 +3167,8 @@ function cpuMove(a,dt){
 function brTick(dt){
  const r=royale
  r.seconds+=dt;r.hold-=dt;r.scan-=dt
- r.radius=max(1.42,23.5-max(0,r.seconds-8)*.46)
- maintainSupplies(dt)
+ if(!r.war)r.radius=max(1.42,23.5-max(0,r.seconds-8)*.46)
+ if(!r.war)maintainSupplies(dt)
  if(r.scan<=0){
   r.scan=.19
   const best=closestTo(p)
@@ -2819,7 +3184,7 @@ function brTick(dt){
   if(d.break>0){d.break-=dt;if(d.break<=0)d.poise=d.max}
   if(a.foe)cpuMove(a,dt)
   if(state!=='fight')return
-  if(a.x.length()>r.radius){
+  if(!r.war&&a.x.length()>r.radius){
    d.burn+=dt*(r.radius<3?14:7)
    if(d.burn>=1){a.hp=max(0,a.hp-Math.floor(d.burn));d.burn%=1;if(!a.hp){fatalHit(a,null);if(state!=='fight')return;continue}}
   }
@@ -2833,7 +3198,7 @@ function brTick(dt){
   }
   constrain(a.x)
  }
- resolveSupplies()
+ if(!r.war)resolveSupplies()
  poise=e.br.poise;broken=max(0,e.br.break);wards=e.br.wards
 }
 function brView(dt){
@@ -2847,7 +3212,7 @@ function brView(dt){
   if(a===e||a.x.distanceToSquared(p.x)<145||time-(a.br.poseTime??-1)>.05){pose(a,time,min(.1,time-(a.br.poseTime??time-dt)));a.br.poseTime=time}
   a.indicator.visible=a===e&&a.hp>0
  }
- flushShots();warn();visuals(dt);camera(dt);combatHUD(dt)
+ flushShots();warn();visuals(dt);camera(dt);shake(dt);combatHUD(dt)
  showPlates();renderRelics()
  const alive=survivors(),item=p.hp&&nearWeapon(),out=p.x.length()>r.radius
  $('health').textContent='生命 '+p.hp+'　甲 '+p.br.armor
@@ -2859,8 +3224,9 @@ function brView(dt){
  $('battleFeed').textContent=r.feed.filter(f=>f.end>r.seconds).map(f=>f.label).join('\n')
  $('swap').hidden=!item
  if(item)$('swap').textContent=(touch?'拾取':'X 换装')+' · '+armsList[item.id][0]+(item.until<Infinity?'　'+Math.ceil(item.until-r.seconds)+'s':'')
- const threat=e.br.victim===p&&['heavy','cut'].includes(e.action)&&!e.struck
- $('prompt').textContent=p.br.rise?'复活甲 · '+(p.br.rise-r.seconds).toFixed(1)+' 秒后重返战场':p.chain>0?(touch?'斩':'J')+' · '+finName():threat?(e.action==='heavy'?'红刀 · 闪避':'金刀 · 弹刀'):out?'向小地图的青圈内移动':supplyHint()
+ const threat=threatensHero(e)&&['heavy','cut'].includes(e.action)&&!e.struck
+ $('prompt').textContent=p.br.rise?'复活甲 · '+(p.br.rise-r.seconds).toFixed(1)+' 秒后重返战场':p.chain>0?(touch?'斩':'J')+' · '+finName():threat?((tell(e)||'来袭')+' · '+(e.action==='heavy'?'红刀 · 闪避':'金刀 · 弹刀')):out?'向小地图的青圈内移动':supplyHint()
+ if(r.war)return warHUD(r)
  const c=$('radar').getContext('2d')
  c.clearRect(0,0,184,184)
  function dot(pos,size,color,stroke=false){
@@ -2877,12 +3243,12 @@ function brView(dt){
  for(const a of alive)dot(a.x,a===p?6:4,a===p?'#ffffff':'#ff6551')
  dot(e.x,7,'#ffdc6a',true)
 }
-$('battle').onclick=startBR
+$('battle').onclick=()=>startBR()
 $('swap').onclick=swapLoot
 $('target').onclick=nextTarget
 
 function begin(){
- if(royale&&state!=='pause')return startBR()
+ if(royale&&state!=='pause')return startBR(royale.role)
  if(gallery)return
  A.init();A.resume()
  if(state==='pause'){mode(resumeState);return}
@@ -2894,6 +3260,13 @@ function pause(){if(state==='fight'){resumeState=state;mode('pause')}else if(sta
 $('go').onclick=begin;$('back').onclick=back;$('pause').onclick=pause
 $('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'声音 关':'声音 开';A.init();music()}
 function key(k){
+ if(warDialog.open){
+  if(k==='Enter'||k==='Space')return document.activeElement?.click()
+  if(k==='Escape')warDialog.close()
+  if(/^Digit[1-4]$/.test(k)){warDialog.close();startBR(+k[5]-1)}
+  return
+ }
+ if(state==='menu'&&!gallery&&k==='KeyY')return warDialog.showModal()
  if(state==='menu'&&k==='KeyV')return exhibit(!gallery)
  if(gallery){
    if(k==='Escape')exhibit(false)
@@ -2906,7 +3279,7 @@ function key(k){
  if(state==='menu'&&k==='KeyN')return startBR()
  if(royale&&state==='fight'&&k==='KeyX')return swapLoot()
  if(royale&&state==='fight'&&k==='KeyC')return nextTarget()
- if(royale&&state==='over'&&k==='KeyR')return startBR()
+ if(royale&&state==='over'&&k==='KeyR')return startBR(royale.role)
  if(state==='menu'&&k==='KeyG')return train()
  if(state==='fight'&&practice&&k==='KeyG')return chooseDrill()
  if(state==='fight'&&practice&&k==='KeyR'){reset();mode('fight');say('复位 · '+lessons[drill],.6);return}
@@ -3024,6 +3397,7 @@ function updateBlade(a,active,t){
 
 function record(s){history.push(s);if(history.length>60)history.shift()}
 function strike(a,b,shot=null,fin=null,part=0){
+ if(!hostile(a,b))return
  if(royale&&a===p)return brAttack(shot,fin,part,b)
  if(royale&&b===p&&p.hp<=0)return
  if(!shot){a.struck=true;sound(a.foe?'whiffEnemy':'whiff');record(a.foe?'敌斩':'斩')}
@@ -3047,13 +3421,13 @@ function strike(a,b,shot=null,fin=null,part=0){
   const art=b.art
   art.guarded=true;b.wind=b.age+.146;art.end=b.wind+.31
   stats.parry++;record('截刀');judge('听风返 · 截刀',b.age)
-  sound('parry');burst(impact,goldEdge,34);freeze=.084
+  clash(a,b,'S05')
   act(a,'hurt');a.stun=.68;if(royale)brSelect(a);defend(1);b.chain=0
   say('听风返 · 反斩',.56);return
  }
  if(!b.foe&&!heavy&&b.action==='block'&&cos(b.dir-angle(b,a))>.12&&b.age<.21){
   judge('弹刀成功',b.age);contact(b,'弹','fin','#ffcf6096')
-  sound('parry');burst(impact,'!#ffda71',32);freeze=.089;a.deflect={until:time+.092,style:a.action};act(a,'hurt');a.stun=.79
+  clash(a,b,'S05');a.deflect={until:time+.092,style:a.action};act(a,'hurt');a.stun=.79
   b.parryTime=.124;b.guard=0;act(b,'idle')
   stats.parry++;record('弹刀');if(royale)brSelect(a);defend(1)
   return
@@ -3064,18 +3438,19 @@ function strike(a,b,shot=null,fin=null,part=0){
  }
  const piercing=b.foe&&pierce(a)&&!shot
  const front=b.foe&&(shot?shot.dir.dot(direction(b.dir))<-.12:cos(b.dir-angle(b,a))>.12)
+ if(b.foe&&!shot&&catchBlade(b))return
  const wasGuarding=front&&!counter&&guarding()
  const breaker=a.foe&&heavy,guarded=!b.foe&&b.action==='block'&&!breaker&&cos(b.dir-angle(b,a))>.12
  const baseImpact=shot?.impact??(shot?(shot.kind===3?48:shot.kind===1?34:shot.kind===6?17:10):[24,27,12,35,12,17,17,12,33,19][weapon])
  if(wasGuarding&&!shot){
    guardHits+=weapon===2||weapon===7||weapon===9&&p.charged?.5:weapon===3||weapon===8||piercing?2:1
    guardTimer=1.65
-   if(guardHits>=3&&parryCD<=0){
+   if(guardHits>=3&&parryCD<=0&&!e.special&&e.action==='idle'&&!inDrill()){
     guardHits=0;parryCD=1.15;poise=min(maxPoise,poise+15);ai=0;pressure=4
-    record('敌弹反');sound('parry');burst(impact,goldEdge,27);freeze=.074
+    record('敌弹反');clash(a,b,'S05')
     charge=null;queue='';act(p,'hurt');p.stun=.40;p.push.copy(direction(e.dir)).multiplyScalar(.32)
     if(e.action==='idle'||e.struck){
-     e.dir=angle(e,p);e.follow=false;turn++;slash(e,false);e.wind=.50
+     e.dir=angle(e,p);e.follow=false;turn++;slash(e,false)
     }
     say('被弹开 · 注意反击',.42);return
    }
@@ -3086,7 +3461,7 @@ function strike(a,b,shot=null,fin=null,part=0){
    pressure=min(4,pressure+1);record('敌格挡')
    if(b.action==='idle'){ai=min(ai,.095);b.retort=true;b.parryTime=.105}
    if(!(practice&&drill)&&shot&&pressure>=2&&blinkCD<=0&&dist>3.1&&b.action==='idle')pursuit()
-   burst(impact,goldEdge,10);sound('guardPing')
+   
  }
  if(breaker&&b.action==='block'){record('破防');say('红刀破防 · 用闪避',.75)}
  const base=shot?shot.dmg:weapon===7?13:weapon===8?a.charged?43:28:weapon===9?a.charged?13:22:weapon===2?11:piercing?(a.charged?41:21):a.charged?37:weapon===3?29:heavy?26:18
@@ -3110,9 +3485,9 @@ function strike(a,b,shot=null,fin=null,part=0){
  if(fin)b.push.multiplyScalar(!lastPart?.06:fin.w===3?3.65:fin.w===5?.04:fin.w===6?.54:1)
  if((b.kind===2||b.kind>=4)&&!broken)b.push.multiplyScalar(.32)
  if(a.kind===2&&heavy){b.push.multiplyScalar(3.3);say('重剑破势',.6)}
- if(!b.foe&&!guarded)charge=null
+ if(!b.foe&&!guarded){charge=null;techniqueHit(a,b)}
  if(b.foe&&weapon===2&&!counter)p.cool=max(0,p.cool-.18)
- if(!resist)sound(guarded?'parry':counter?(lastPart?'execute':'slice'):(heavy||a.charged&&!a.foe)?'chop':'slice')
+ if(!resist&&!guarded&&!shattered)sound(counter?(lastPart?'execute':'slice'):(heavy||a.charged&&!a.foe)?'chop':'slice')
  if(fin)finishImpact(fin.w,impact,shot?Math.atan2(shot.dir.x,shot.dir.z):a.dir,part,lastPart)
  else if(!guarded&&b.foe&&!resist){
   const col=shot?.art?arts[weapon].color:counter&&rite===1?0xffba42:0x4fffee
@@ -3123,9 +3498,11 @@ function strike(a,b,shot=null,fin=null,part=0){
    burst(impact,rite===1?goldEdge:iceEdge,38);slow=.27
   }
  }
- if(!resist&&!fin)burst(impact,guarded?'!#ffc25b':'!#fff1bc',guarded?8:19)
- freeze=a.kind===2&&heavy?.115:shattered?.092:fin?(lastPart?(fin.w===3?.144:.085):.032):counter?.117:resist?.026:shot||b.foe&&weapon===2?.028:.058
- const armored=b.foe&&!counter&&!broken&&opening<=0
+ if(!resist&&!fin&&!guarded&&!shattered)burst(impact,'!#fff1bc',19)
+ freeze=guarded?.037:a.kind===2&&heavy?.115:shattered?.092:fin?(lastPart?(fin.w===3?.144:.085):.032):counter?.117:resist?.026:shot||b.foe&&weapon===2?.028:.058
+ if(guarded||resist||shattered)clash(a,b,shattered?'S09':null)
+ else recoil(fin&&lastPart?1.25:counter||heavy||a.charged?.81:shot?.24:.39,a===p?1:-1)
+ const armored=b.foe&&!counter&&!broken&&opening<=0&&!(b.special&&b.struck)
  if(!guarded&&!armored){
   act(b,'hurt');b.stun=shattered?.65:counter?.55:broken?min(.35,broken):.32
  }
@@ -3139,7 +3516,7 @@ function strike(a,b,shot=null,fin=null,part=0){
  }
  bars()
 }
-function slash(a,heavy){
+function slash(a,heavy,skill=false){
  if(a.foe){
   if(practice&&drill)heavy=drill===2
   a.signal=false
@@ -3167,7 +3544,7 @@ function slash(a,heavy){
     a.ribbon.material.color.set(rite===1?0xffbb48:finColor())
     sound('dodge')
    }else{
-    a.ribbon.material.color.set(0x71fffb)
+    a.ribbon.material.color.set(a.lubu?0xff6222:0x71fffb)
     if(weapon===1)a.wind=a.charged?.275:.222
     if(weapon===2||weapon===4)a.wind=.13
     if(weapon===6)a.wind=a.charged?.29:.205
@@ -3183,7 +3560,7 @@ function slash(a,heavy){
      if(!a.follow)a.chainIndex=0
      record(bossName(a,heavy))
    }
-   a.wind=max(.395,a.wind+rand()*.125-.065-min(.09,pressure*.032))
+   announceAttack(a,skill)
    a.fx.material.color.set(heavy?0xff2419:0xffc229)
    sound(heavy?'redTell':'telegraph');if(a.kind===2&&heavy)record('蓄势');if(a.follow)record('二段')}
 }
@@ -3202,11 +3579,12 @@ function pierce(a){return a===p&&!a.art&&weapon===5&&!a.power&&(a.action==='heav
 function tick(a,b,dt){
  const impulse=1-Math.exp(-dt*18)
  a.x.addScaledVector(a.push,impulse);a.push.multiplyScalar(1-impulse)
- a.parryTime-=dt;a.age+=dt;a.cool-=dt;a.chain-=dt;a.guard-=dt
+ a.parryTime-=dt;a.age+=dt;a.cool-=dt;a.chain=royale?.war?max(0,a.chain-dt):a.chain-dt;a.guard-=dt
  const m=a.action,u=a.age
  if(a.art)return tickArt(dt)
  if(m==='cut'||m==='heavy'){
- if(!(practice&&drill)&&a.foe&&!blinking&&!a.struck&&blinkCD<=0&&u<a.wind-.19&&a.x.distanceTo(b.x)>(a.kind===5?7:a.kind===4?5.6:3.45)&&opening<=0&&!broken&&b.action!=='dash'){
+ if(a.foe)techniqueStep(a,b,dt)
+ if(!(practice&&drill)&&a.foe&&!a.special&&!blinking&&!a.struck&&blinkCD<=0&&u<a.wind-.19&&a.x.distanceTo(b.x)>(a.kind===5?7:a.kind===4?5.6:3.45)&&opening<=0&&!broken&&b.action!=='dash'){
    landingLead=m==='heavy'?.44:.32;blinking=true;landed=false;blinkCD=[3.3,2.8,3.65,3.1,4.1,3.36][pick]
    a.wind=max(a.wind,u+.48);record('闪现追击');sound(m==='heavy'?'redTell':'telegraph')
  }
@@ -3215,7 +3593,7 @@ function tick(a,b,dt){
  }
  if(a.foe&&blinking&&!landed&&u>=a.wind-landingLead)relocate()
  if(a.foe&&a.kind>=3)bossStep(a,b,dt)
- if(a.foe&&u<a.wind-(a.kind===5?.33:a.kind===4?.28:a.kind===2&&m==='heavy'?.32:.185)){
+ if(a.foe&&u<a.wind-(a.special&&a.kind===0?.36:a.kind===5?.33:a.kind===4?.28:a.kind===2&&m==='heavy'?.32:.185)){
   const delta=angle(a,b)-a.dir
   const followRate=blinking?12:7.8;a.dir+=clamp(Math.atan2(sin(delta),cos(delta)),-dt*followRate,dt*followRate)
   if(a.x.distanceTo(b.x)>(blinking&&landed?1.66:2.45))a.x.addScaledVector(direction(a.dir),dt*(blinking&&landed?6.2:1.95))
@@ -3264,7 +3642,7 @@ function tick(a,b,dt){
    }
  }
  if(!pierce(a)&&!a.struck&&u>=a.wind){
-   if(a.kind===2&&m==='heavy'){
+   if(a.kind===2&&m==='heavy'&&!a.special){
      const point=a.x.clone().addScaledVector(direction(a.dir),2.18).setY(.085)
      constrain(point)
      streak(point,0,0,0xff781e,1.52,0,true)
@@ -3274,7 +3652,7 @@ function tick(a,b,dt){
      if(b.hp===before&&a.action==='heavy'){
        opening=max(opening,.86);record('重剑落空')
      }
-   }else if(a.foe&&a.kind>=3)bossLand(a,b);else if(a.foe)strike(a,b);else deliver()
+   }else if(a.foe&&a.kind>=3&&!a.special)bossLand(a,b);else if(a.foe)strike(a,b);else deliver()
  }
  if(!a.foe&&finActive()&&(weapon===2||weapon===7)&&a.struck&&!a.multi&&u>=a.wind+.152&&state==='fight'){
    a.multi=1;a.reverse=false;crescent(a);strike(a,b,null,a.execution,1)
@@ -3289,6 +3667,10 @@ function tick(a,b,dt){
  }
  if(a.action!==m||state!=='fight')return
  if(a.foe&&a.struck)blinking=false
+ if(a.special&&a.struck&&a.kind!==1&&a.kind!==3){
+  if(u>a.wind+(a.kind===2?1.04:.75))act(a,'idle')
+  return
+ }
  if(!(practice&&drill)&&a.foe&&a.struck&&b.hp>0&&u>a.wind+.19&&
    ((a.kind===3&&a.chainIndex<(rage(a)?2:1)&&a.x.distanceTo(b.x)<3.92)||
     (a.kind===4&&rage(a)&&!a.follow&&a.x.distanceTo(b.x)<4.26))){
@@ -3345,7 +3727,7 @@ function control(dt){
  if(p.action==='idle'||p.action==='block'){
  p.dir=lockedView?angle(p,e):camYaw+PI
  if((queue==='KeyK'||queue==='Space')&&p.cool<=0){
- if(royale)p.br.dangers=new Set(roster.filter(a=>a.hp&&a.br.victim===p&&!a.struck&&insideStrike(a,p,a.action==='heavy')))
+ if(royale)p.br.dangers=new Set(roster.filter(a=>a.hp&&threatensHero(a)&&!a.struck&&insideStrike(a,p,a.action==='heavy')))
  p.inDanger=insideStrike(e,p,e.action==='heavy');act(p,'dash');p.cool=.87;p.evade.copy(v.length()?v:direction(p.dir+PI));sound('dodge');record('闪避');queue=''
  }else if(queue==='KeyE'){useArt()}else if(queue==='KeyJ'){
  if(p.chain>0&&!lockedView&&cos(p.dir-angle(p,e))<.7)p.chain=0
@@ -3360,19 +3742,18 @@ function control(dt){
  else{p.speed=v.length();p.velocity.lerp(v,1-Math.exp(-dt*26));p.x.addScaledVector(p.velocity,dt*(p.action==='block'?1.6:4.35)*runBonus(p))}
  }
  if(royale){brTick(dt);return}
- ai-=dt;updateDuel(dt,dist)
+ ai-=dt;updateDuel(dt,dist);aiThink(e,dt)
  if(e.action==='idle'){
  e.dir=angle(e,p)
  if(broken>0){e.velocity.setScalar(0);e.speed=0}
  else if(!(practice&&drill)&&dist>3.25&&away>.21&&blinkCD<=0&&opening<=0&&ai<.4)pursuit()
- else if(!e.retort&&opening<=0&&pick!==2&&pick<=3&&!pressing()&&p.action==='cut'&&p.age>.055&&p.age<.12&&dist<2.92&&e.cool<=0&&turn>0){
-   act(e,'dash');e.cool=pick===1?2.4:3.6;e.evade.copy(direction(e.dir+PI*.62));sound('dodge');ai=.27
-  }else if(dist<([2.72,2.72,3.01,2.92,3.54,5.87][pick])&&ai<=0){
+ else if(dist<([2.72,2.72,3.01,2.92,3.54,5.87][pick])&&ai<=0){
  turn++;e.follow=false
- const red=wards===2?true:wards===1?false:turn===1?(wins[0]+wins[1]===0?pick===2||pick>=4:rand()<.5):turn%3===0?rand()<.5:!e.lastHeavy
+ const skill=canCast(e)&&!e.retort
+ const red=skill?skillsAI[pick].red:wards===2?true:wards===1?false:turn===1?(wins[0]+wins[1]===0?pick===2||pick>=4:rand()<.5):turn%3===0?rand()<.5:!e.lastHeavy
  e.lastHeavy=red
  if(e.retort){record('反打');e.retort=false}
- slash(e,red);ai=e.wind+.67+rand()*.31-(pressing()?.23:0)
+ slash(e,red,skill);ai=e.wind+.67+rand()*.31-(pressing()?.23:0)
  }else{
  const move=direction(e.dir).multiplyScalar(dist>2.55?1:dist<1.95?-.48:0).addScaledVector(direction(e.dir+PI/2),[.39,.88,.18,.83,.24,.15][pick]*sin(time*2))
  e.velocity.lerp(move,1-Math.exp(-dt*19));e.x.addScaledVector(e.velocity,dt*(rivals[pick].speed+(pressing()?.74:0)+(away>.23?1.28:0)+wins[0]*.28));e.speed=move.length()
@@ -3389,11 +3770,12 @@ function control(dt){
  let hint=''
  if(warning&&remain>0){
   const verb=red?(touch?'闪':'K 闪避'):(touch?'格':'L 弹刀')
-  hint=(pick>=3?bossName(e,red)+' · ':'')+(blinking?'闪袭 · ':'')+(red&&pick===2?'重劈 78 · ':'')+(windowOpen?'现在按  ':red?'红刀 · 准备  ':'金刀 · 准备  ')+verb
+  hint=(tell(e)?tell(e)+' · ':'')+(pick>=3&&!e.special?bossName(e,red)+' · ':'')+(blinking?'闪袭 · ':'')+(red&&pick===2?'重劈 78 · ':'')+(windowOpen?'现在按  ':red?'红刀 · 准备  ':'金刀 · 准备  ')+verb
  }else if(p.chain>0)hint=(touch?'斩':'J')+' · '+finName()
  else if(!lockedView&&cos(p.dir-angle(p,e))<.25)hint='目标在侧后方 · F 锁定'
+ else if(e.special&&e.struck)hint='绝技收招 · 反打！'
  else if(broken>0)hint='破防 · 连击压制'
- else if(guardTimer>0&&parryCD<=0&&guardHits+(weapon===2||weapon===7||weapon===9&&p.charged?.5:weapon===3||weapon===8||weapon===5?2:1)>=3&&guarding())hint='对手准备弹反 · 停手或绕背'
+ else if(e.action==='idle'&&guardTimer>0&&parryCD<=0&&guardHits+(weapon===2||weapon===7||weapon===9&&p.charged?.5:weapon===3||weapon===8||weapon===5?2:1)>=3&&guarding())hint='对手准备弹反 · 停手或绕背'
  else if(wards&&opening<=0)hint='正面削韧 · 绕背直伤'
  else if(opening>0)hint=pick===2&&e.action==='heavy'?'重剑落空 · 反打！':'破绽 · 进攻！'
  else hint='等对手收招，再出刀'
@@ -3424,12 +3806,12 @@ const laneFrame=new T.LineSegments(new T.EdgesGeometry(lane.geometry),new T.Line
 laneFrame.rotation.x=-PI/2;laneFrame.position.copy(lane.position);extraZone.add(laneFrame)
 const zones=[Math.acos(.22),Math.acos(-.72),PI].map(half=>[.3,3.15,3.13].map((r,i)=>new T.RingGeometry(r,[3.19,3.19,3.17][i],72,1,-PI/2-half,half*2)))
 function warn(){
- warningRoot.visible=state==='fight'&&(!royale||e.br.victim===p)&&['heavy','cut'].includes(e.action)&&!e.struck
+ warningRoot.visible=state==='fight'&&(!royale||threatensHero(e))&&['heavy','cut'].includes(e.action)&&!e.struck
  if(!warningRoot.visible)return
  const red=e.action==='heavy',k=clamp(e.age/e.wind)
- const linear=pick===5&&!(red&&rage(e))
+ const linear=pick===5&&(!!e.special||!(red&&rage(e)))
  extraZone.visible=linear
- const zone=zones[pick===4&&red?1:pick===5&&!linear?2:0]
+ const zone=zones[e.special&&(pick===2||pick===4)?2:pick===4&&red?1:pick===5&&!linear?2:0]
  ;[zoneFill,zoneEdge,zonePulse].forEach((m,j)=>{m.visible=!linear;m.geometry=zone[j]})
  warningRoot.scale.setScalar(linear?1:reachOf(e,red)/3.19)
  extraZone.scale.z=reachOf(e,red)/4.24
@@ -3527,11 +3909,11 @@ function animate(now){
   p.root.visible=false;p.fx.visible=p.trail.visible=p.ribbon.visible=false
   e.root.visible=true;e.x.set(0,0,2.7);e.dir=.86+.105*sin(time)
  }else{p.root.visible=true;e.root.visible=true}
- if(p.root.visible)pose(p,time,dt);if(e.root.visible)pose(e,time,dt);else{e.trail.visible=e.fx.visible=e.ribbon.visible=false}flushShots();fall(time);warn();visuals(dt);camera(dt);combatHUD(dt)
+ if(p.root.visible)pose(p,time,dt);if(e.root.visible)pose(e,time,dt);else{e.trail.visible=e.fx.visible=e.ribbon.visible=false}flushShots();fall(time);warn();visuals(dt);camera(dt);shake(dt);combatHUD(dt)
  }
  renderer.render(scene,cam);requestAnimationFrame(animate)
 }
-window.duelStatus=()=>({battle:royale?{alive:survivors().length,kills:royale.kills,armor:p.br.armor,seconds:royale.seconds,rank:royale.rank,radius:royale.radius,picked:royale.picked||0,items:royale.loot.length,effects:relics.filter((x,i)=>hasRelic(p,WIND+i)).map(x=>x.name),reviving:p.br.rise>0,protected:protectedNow(p)}:null,skill:arts[weapon].name,skillCD:artCD,usingSkill:!!p.art,practice,drill,session,poise,maxPoise,broken,blinking,blinkCD,wards,opening,pick,tour,roundLog,book,state,lockedView,camYaw,weapon:armsList[weapon][0],ammo,maxHp:[p.maxHp,e.maxHp],hp:[p.hp,e.hp],wins,stats,history,enemy:e.action,remain:e.wind-e.age,player:p.action,distance:p.x.distanceTo(e.x)})
+window.duelStatus=()=>({battle:royale?{alive:survivors().length,kills:royale.kills,armor:p.br.armor,seconds:royale.seconds,rank:royale.rank,radius:royale.radius,picked:royale.picked||0,items:royale.loot.length,effects:relics.filter((x,i)=>hasRelic(p,WIND+i)).map(x=>x.name),reviving:p.br.rise>0,protected:protectedNow(p)}:null,skill:arts[weapon].name,skillCD:artCD,usingSkill:!!p.art,practice,drill,session,poise,maxPoise,broken,blinking,blinkCD,wards,opening,pick,tour,roundLog,book,state,lockedView,camYaw,weapon:armsList[weapon][0],ammo,maxHp:[p.maxHp,e.maxHp],hp:[p.hp,e.hp],wins,stats,history,enemy:e.action,tempo:e.tempo,enemySkill:e.special?.name||'',remain:e.wind-e.age,player:p.action,distance:p.x.distanceTo(e.x)})
 choose(3);equip(8);reset();mode('menu');animate(last)
 
 

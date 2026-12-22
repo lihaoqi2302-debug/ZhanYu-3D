@@ -16,7 +16,7 @@ const palettes=[
  ['#594069','#1e1a30','#414e9a','#ffd8b2','#b37bc0'],
  ['#183e3a','#0b152a','#167055','#efc078','#3feabe'],
  ['#6a2833','#1a1426','#bd3624','#e78132','#ff7841']
-]
+,['#231423','#090818','#891322','#ffba43','#ff562c']]
 function palette(i,m){
  const [hair,shadow,robe,metal,iris]=palettes[i]
  const col=m===5?'white':m===8?hair:m===2?'#281625':'white'
@@ -80,7 +80,7 @@ const parts=model.parts.map(({attrs,indices,morph})=>{
  return geo
 })
 export function wardrobe(a){
- const {root,hips,chest,head,arms,legs}=a,style=a.foe?a.kind+1:0
+ const {root,hips,chest,head,arms,legs}=a,style=a.lubu?7:a.foe?a.kind+1:0
  const mats=model.map.map((_,m)=>palette(style,m))
  const nodes=[],inv=[],joint=model.joints
  const mat=()=>new T.Matrix4()

@@ -1,3 +1,4 @@
+import bank from './soundbank.json'
 /* 《斩域》 audio.js —— 全程序化音效 + 程序化背景音乐（Web Audio API，零素材、零外部请求）
  * 公开接口（单例 ZY.Audio）：init / resume / play(name, opts) / setMusic(scene, intensity) / setVolume(kind, v) / duck(seconds)
  * 所有公开方法内部吞掉异常：AudioContext 不可用、节点创建失败或未 init 时静默降级，绝不外抛。 */
@@ -454,7 +455,7 @@
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      ready = true; resumeWall = 0;
+      ready = true; resumeWall = 0; for(const id of ['S01','S05','S09'])loadClip(id).catch(console.warn);
       try { ctx.onstatechange = onState; } catch (e) {}
       if (mus.scene !== 'none') switchScene(mus.scene); else syncTimer();
       A.resume();
@@ -521,5 +522,56 @@
     switchScene(sc);
   };
 
+  const samples=new Map(),pending=new Map()
+  let wanted='',voice=null,lastClash='',lastTime=-1,paused=false
+  function loadClip(id){
+    if(samples.has(id))return Promise.resolve(samples.get(id))
+    if(!pending.has(id)){
+      const raw=atob(bank[id]),bytes=new Uint8Array(raw.length)
+      for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+      pending.set(id,ctx.decodeAudioData(bytes.buffer).then(buffer=>{
+        if(id.startsWith('S')||wanted===id)samples.set(id,buffer)
+        return buffer
+      }).finally(()=>pending.delete(id)))
+    }
+    return pending.get(id)
+  }
+  function scoreLevel(){
+    if(ready)musicGain.gain.setTargetAtTime(document.hidden?0:vol.music*MUSIC_BUS*(paused?.32:1),ctx.currentTime,.07)
+  }
+  document.addEventListener('visibilitychange',scoreLevel)
+  A.score=(id,pause)=>{
+    if(!ready)return
+    paused=pause;scoreLevel()
+    if(id===wanted)return
+    wanted=id
+    loadClip(id).then(buffer=>{
+      if(wanted!==id||voice?.id===id)return
+      const t=ctx.currentTime,src=ctx.createBufferSource(),gain=ctx.createGain()
+      if(voice){
+        const out=voice.gain.gain
+        const level=out.value
+        out.cancelScheduledValues(t);out.setValueAtTime(level,t);out.linearRampToValueAtTime(0,t+.52)
+        voice.src.stop(t+.55);samples.delete(voice.id)
+      }
+      src.buffer=buffer;src.loop=true;src.connect(gain);gain.connect(musicIn)
+      gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(1,t+.54)
+      src.onended=()=>gain.disconnect()
+      src.start(t);voice={id,src,gain}
+    }).catch(err=>{if(id===wanted)wanted='';console.warn('score',err)})
+  }
+  A.clash=(id,pan)=>{
+    if(!ready||!samples.has(id))return A.play(id==='S05'?'parry':'guardPing')
+    const t=ctx.currentTime,src=ctx.createBufferSource(),gain=ctx.createGain(),pos=ctx.createStereoPanner()
+    src.buffer=samples.get(id);src.playbackRate.value=.966+Math.random()*.068
+    gain.gain.value=(id==='S01'?.72:.98)*(t-lastTime<.09?.58:1)
+    pos.pan.value=pan;src.connect(gain);gain.connect(pos);pos.connect(sfxBus)
+    src.onended=()=>pos.disconnect()
+    src.start(t);lastClash=id;lastTime=t
+    const duck=musicIn.gain
+    duck.cancelScheduledValues(t);duck.setTargetAtTime(id==='S01'?.73:.38,t,.009)
+    duck.setTargetAtTime(1,t+(id==='S01'?.045:.105),.097)
+  }
+  A.status=()=>({track:voice?.id,lastClash,loaded:[...samples.keys()],context:ctx?.state})
   ZY.Audio = A;
 })();

@@ -1,18 +1,47 @@
-# 斩域 3D · 桃园结义与逐鹿台
+# 斩域 3D · 三英战吕布
 
-[下载离线游戏包](https://github.com/lihaoqi2302-debug/ZhanYu-3D/releases/latest/download/ZhanYu-3D.zip) · [查看模型来源](模型来源.md)
+[下载 v1.1.0 离线游戏包](https://github.com/lihaoqi2302-debug/ZhanYu-3D/releases/latest/download/ZhanYu-3D.zip) · [版本说明](https://github.com/lihaoqi2302-debug/ZhanYu-3D/releases/tag/v1.1.0) · [模型来源](模型来源.md) · [音乐来源](音乐来源.md)
+
+![吕布独战三英](吕布实机.png)
 
 解压后双击「斩域3D.html」即可离线运行。建议用支持 WebGL 2 的新版 Edge 或 Chrome，横屏游玩。无需安装额外模型或启动服务器。战绩保存在浏览器本地，移动文件或更换浏览器后可能看不到原有记录。
 
-![逐鹿台道具展示](道具展示.png)
+## 三英战吕布
 
-## 两种新玩法
+在标题页点「三英战吕布」或按 Y 选将。可点头像，也可按 1 吕布、2 刘备、3 关羽、4 张飞。吕布独战三英，选三英时其余两人由 AI 控制。击败敌方全部武将获胜，主控阵亡立即败阵。无友伤、缩圈和补给。R 在结算后重开同一身份，返回标题可换将。
+
+吕布使用方天画戟，按 E 突进并打出三段无双乱舞，冷却 7 秒。敌方吕布会用辕门裂地，半血后加快追击。三英携带各自的本命武器和技能。正面连续轻击容易被格挡，蓄力重击破韧，L 弹刀或 K 完美闪避后按 J 追击。吕布可按 C 切换目标。
+
+角色使用《模型来源.md》列出的原有骨骼模型。吕布另制配色、双翎冠、披风、肩甲及画戟，选将头像由游戏内模型渲染。
+
+![三英选将](三英选将.png)
+
+## 其他模式
 
 - 标题页按 N，白龙和六名人机进入逐鹿台，最后存活者获胜。白龙带入当前选择的武器，六名对手使用各自的兵器。全员初始生命 100、护甲 24。只有拾取复活甲后才可复活一次。混战不计入闯关战绩。
 - 标题页按 B，从桃园开始连战刘备、关羽和张飞。每关三局两胜，失败可重试当前关卡。也可选择对手后按 Enter 单挑。原三境连战用 T。
 - 数字 8、9、0 分别选择雌雄双股剑、青龙偃月刀和丈八蛇矛。全部兵器初始开放。想快速体验新内容，可以先按 9 再按 N。
 
+## 六名对手的出招节奏
+
+普通攻击随机选快刀或慢刀，同一节奏最多连续出现两次。快慢指起手时间，金色与红色表示防守方式。慢刀会先架住武器，等提示圈收紧再按键。金刀在命中前 0.21 秒内按 L，红刀在命中前 0.19 秒内按 K，成功后按 J 追斩。演武场的金刀、红刀专项保留固定节奏，演武实战使用随机节奏。
+
+对手在看见攻击起手后延迟判断，可能侧闪或短暂架刀。蓄力与远程攻击更容易引来闪避。看到「架」时可以取消早期起手，或改用远程、技能、枪刃穿身。对手破防及玩家追斩期间不会主动触发这套防守。
+
+| 对手 | 技能 | 应对 |
+|---|---|---|
+| 赤鸦 | 赤羽突袭 | 金刀。向前抢步，弹开突袭，别只后退 |
+| 双子星 | 星移错步 | 金刀。绕侧面出手，转向她弹刀，留意后续回身斩 |
+| 绯花 | 焚山震地 | 红刀。周身 4.15 米震地，闪过后趁重剑收招反击 |
+| 刘备 | 仁德合击 | 金刀。命中可回复 12 点生命，混战回复 6 点。弹开第一剑截断连击 |
+| 关羽 | 青龙回澜 | 红刀。周身 4.7 米横扫，绕背仍会被击中 |
+| 张飞 | 长坂贯军 | 红刀。锁定方向后直线冲锋，向侧面闪避 |
+
+专属技能有独立冷却，必须在普通攻击之后才可使用。单挑、闯关和七人混战都适用。混战中震地和横扫会同时伤及范围内的其他角色。
+
 ## 逐鹿台 · 七人大逃杀
+
+![逐鹿台道具展示](道具展示.png)
 
 白点是自己，红点是对手，金环标出当前目标。C 切换目标，F 切换锁定和自由视角。金刀用 L 弹开，红刀用 K 闪避，接 J 追斩。混战不要求破双印才能击败敌人。先打掉对方的韧性，可以打断已经起手的攻击。
 
@@ -121,5 +150,38 @@
 
 - relic-test.mjs 检查五种道具的拾取、计时、吸血上限、免死顺序、复活、圈外扣血和最终排名。加 --shots 可在固定展示站位下输出效果截图。
 
+- ai-test.mjs 检查六人的快慢刀、闪避、弹反、技能和防守窗口。ai-br.mjs 检查混战技能与范围伤害。
+
 角色沿用同一套动漫基础网格。快速交叉、贴身转向时披风、发梢和长兵器可能短暂交叠。七人同屏比单挑更吃显卡，建议优先使用电脑横屏。
 
+
+按 H 切换标准、轻微、关闭三档镜头震动。首次点击或按键后启动配乐，暂停降低音量，切到后台时配乐淡出。声音按钮控制总音量。音乐及录音已内嵌。
+
+# 斩域 · 音乐与撞刃录音
+
+音乐由 Scott Buckley 创作，www.scottbuckley.com.au 。截取约一分钟、调整响度并交叉淡化循环。兵器音效经裁切、分层混音、动态处理与变调。以下编号为原录音编号。
+
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/  
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+S01  Single Sword Clash.MP3 — FunWithSound  CC0  https://freesound.org/people/FunWithSound/sounds/361482/
+
+S02  Sword Clash and  Slide.MP3 — FunWithSound  CC BY 4.0  https://freesound.org/people/FunWithSound/sounds/361485/
+
+S05  sword_clash_base_sound_part2_01022025 — Artninja  CC BY 4.0  https://freesound.org/people/Artninja/sounds/783736/
+
+S06  sword_clash_base_sound_part2_01022025 — Artninja  CC BY 4.0  https://freesound.org/people/Artninja/sounds/783736/
+
+S07  sword_clash_base_sound_part2_01022025 — Artninja  CC BY 4.0  https://freesound.org/people/Artninja/sounds/783736/
+
+S08  Fight sword (scraping) — xkeril  CC0  https://freesound.org/people/xkeril/sounds/815764/
+
+M01  Juggernaut — Scott Buckley  CC BY 4.0  https://www.scottbuckley.com.au/library/juggernaut/
+
+M02  Terminus — Scott Buckley  CC BY 4.0  https://www.scottbuckley.com.au/library/terminus/
+
+M03  Legionnaire — Scott Buckley  CC BY 4.0  https://www.scottbuckley.com.au/library/legionnaire/
+
+M04  Titan — Scott Buckley  CC BY 4.0  https://www.scottbuckley.com.au/library/titan/
+
+M05  The Climb — Scott Buckley  CC BY 4.0  https://www.scottbuckley.com.au/library/the-climb/
