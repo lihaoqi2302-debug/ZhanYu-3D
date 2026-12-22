@@ -1,0 +1,6 @@
+*.log
+node_modules/
+trial*.html
+*.png
+!道具展示.png
+*.zip

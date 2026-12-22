@@ -1,0 +1,221 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no"><title>斩域 · 桃园结义</title>
+<style>
+@font-face{font-family:ink;src:url(data:font/woff2;base64,FONTDATA)}
+*{box-sizing:border-box;user-select:none;touch-action:none}body{margin:0;background:#081428;color:#fff6de;font:2vmin "Microsoft YaHei",sans-serif;overflow:hidden}canvas,#veil{position:fixed;inset:0}canvas{z-index:-2}#veil{z-index:-1;background:linear-gradient(#010923c9,transparent 19%,transparent 76%,#02091ad9),radial-gradient(ellipse,transparent 54%,#020b1a75);pointer-events:none}
+button{cursor:pointer;font:inherit;color:inherit;border:1px solid #ffe2a572;background:#071526ad;padding:1.3vmin 3vmin;letter-spacing:.2em}button:hover,button:active{background:#316269}#panel{position:absolute;left:7%;top:20%;text-align:center;width:47vmin;text-shadow:0 3px 12px #051224}h1{font:20vmin/1 ink,KaiTi;margin:2vmin 0;transform:rotate(-6deg)}#sub{font:3vmin KaiTi;color:#ffde9e;letter-spacing:.45em}#desc{margin:4vmin 0;line-height:1.9;letter-spacing:.15em}#go{background:#e8cca0;color:#102231;font-weight:bold;border:0;width:32vmin;padding:1.6vmin}#go:hover{background:#fff1c8}
+#hud{position:absolute;top:4%;width:80%;left:10%;display:grid;grid-template-columns:1fr 21% 1fr;align-items:center;text-shadow:0 2px 5px black}#hud article:last-child{text-align:right}strong{font:3.2vmin ink,KaiTi;letter-spacing:.12em}i{display:block;height:1.2vmin;background:#0008;border:1px solid #fff5;transform:skew(-25deg);margin-top:1vmin}b{display:block;height:100%;background:linear-gradient(90deg,#21999a,#98fff3);transition:width .2s}#red{background:linear-gradient(90deg,#ffc691,#ea4555);float:right}#score{text-align:center;font:4vmin KaiTi;color:#ffe2ad}small{font:1.7vmin sans-serif;display:block;letter-spacing:.18em}#keys,#toast,#prompt{position:absolute;bottom:3%;width:100%;text-align:center;pointer-events:none;text-shadow:0 2px 6px black}#toast{top:17%;bottom:auto;font:5vmin ink,KaiTi;color:#ffdf8d}#prompt{bottom:10%;color:#fcde99}#pause,#sound{position:absolute;right:1.4%;top:4%;padding:1vmin;font-size:1.7vmin}#sound{top:auto;bottom:2%}#back{margin-top:1vmin}#pad{position:absolute;bottom:7%;width:100%;padding:0 3%;display:flex;gap:1vmin}#pad button{width:10vmin;height:10vmin;border-radius:100%;padding:0;font-size:3vmin}#pad button:nth-child(5){margin-left:auto}[hidden]{display:none!important}
+
+body[data-mode=menu] #veil,body[data-mode=pause] #veil,body[data-mode=over] #veil{background:linear-gradient(90deg,#010d24bc,transparent 51%),linear-gradient(#01092366,transparent 30%,transparent 75%,#02091af0)}
+body[data-mode=over] #panel,body[data-mode=pause] #panel{background:#04172bbd;border:1px solid #bb9e68aa;padding:4vmin 2vmin;top:13%}
+body[data-mode=over] h1,body[data-mode=pause] h1{font-size:12vmin}
+#prompt{bottom:11%;font-size:2.5vmin}
+@media(pointer:coarse){#prompt{bottom:6%;font-size:2.7vmin}#sound{bottom:1%;padding:.5vmin 1vmin}#pad{bottom:9%}#pad button{background:#08192aa6;border-color:#ffedb788}#pad button:last-child{background:#1f746fc4}#pad button:active{background:#efbb67}}
+@media(orientation:portrait){body:after{content:"请横屏游玩";position:fixed;inset:0;background:#07142bf5;display:grid;place-content:center;font:8vw KaiTi;color:#ffdc9e}}
+
+body[data-mode=menu] #panel{top:7%;left:6%;width:53vmin}
+body[data-mode=menu] h1{font-size:15vmin;margin:1.2vmin 0 3vmin}
+body[data-mode=menu] #desc{margin:1.5vmin 0;letter-spacing:.04em;font-size:2.05vmin}
+#pick{display:flex;justify-content:center;gap:1vmin;border-block:1px solid #f0d69d44;padding:1vmin 0}
+#pick button{padding:1.25vmin .9vmin;letter-spacing:.07em;flex:1;border:none;background:transparent;color:#cbdbed;font-size:2.3vmin}
+#pick .chosen{color:#ffe1aa;background:linear-gradient(0deg,#edc8842e,transparent);box-shadow:0 2px #dcbc86}
+#pick button:hover{color:white;background-color:#ffffff16}
+#tour{margin-top:1vmin;width:32vmin;color:#ffe0a4}
+#rank{color:#d8d4b6;margin-top:1.4vmin;font-size:1.75vmin}
+#desc em{color:#ffdd91;font:3.2vmin KaiTi;line-height:1.6}
+body[data-mode=menu] #veil{background:linear-gradient(90deg,#051427e0,transparent 57%),linear-gradient(transparent 71%,#091523ed)}
+#foename{position:fixed;right:6%;bottom:12%;text-align:right;letter-spacing:.18em;color:#ffdea1;font:4vmin KaiTi;text-shadow:1px 2px 5px #000}
+#foename small{margin-top:.8vmin;color:white}
+#sub{letter-spacing:.25em}
+body[data-mode=over] h1{font-size:10vmin}
+#desc{letter-spacing:.05em}
+
+#wards{position:absolute;right:0;top:111%;display:flex;gap:1vmin;align-items:center;font-size:1.96vmin}
+#wards span{padding:.46vmin 1.15vmin;background:#081328dc;border-bottom:2px solid currentColor}
+#wards .done{color:#83f9da}
+#steel{color:#ffdc78}#fire{color:#ff9398}
+#prompt{font-size:2.7vmin;bottom:10%;width:auto;left:50%;transform:translateX(-50%);white-space:nowrap;background:#051322ce;border-radius:2px;letter-spacing:.075em;padding:.65vmin 2.2vmin;color:#ffde89}
+#prompt:empty{display:none}
+#prompt[data-type=fire]{color:#ffaaa1;border-bottom:2px solid #fa6258}
+#prompt[data-now=yes]{background:#fff2c7;color:#331922;text-shadow:none}
+#toast{font-size:4vmin;top:18%}
+#hud article:nth-child(3){text-align:right}
+#lesson{font-size:1.95vmin;letter-spacing:.06em;color:#ffdda1;line-height:1.68;margin:0 0 1.6vmin}
+body:not([data-mode=menu]) #lesson{display:none}
+body[data-mode=menu] #panel{top:4%}
+body[data-mode=menu] #desc{margin-bottom:.7vmin}
+@media(pointer:coarse){#prompt{bottom:5%;font-size:2.2vmin}}
+#prompt::after{content:'';position:absolute;bottom:-.36vmin;height:.36vmin;width:var(--fill,0%);left:0;background:currentColor}
+#prompt[data-now=yes]::after{background:#fff5bc}
+
+#armory{position:fixed;right:5%;bottom:10%;text-align:right}
+body:not([data-mode=menu]) #armory{display:none}
+#rack{display:flex;gap:.4vmin}#rack button{padding:1.25vmin .88vmin;letter-spacing:.03em;font-size:1.89vmin;background:#081329de}
+#rack .selected{background:#f4d79e;color:#0c2140}
+#moves{display:inline-block;background:#061529bd;padding:.65vmin 1vmin;font-size:2vmin;margin-bottom:.7vmin;color:#fff1cb}
+#foename{bottom:24%}
+#load{position:absolute;left:0;top:111%;background:linear-gradient(90deg,#1b827c var(--charge),#081328db 0);font-size:1.96vmin;padding:.5vmin 1vmin;color:#acfff4}
+#film{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 15vmin #050624d9;border-block:3vmin solid #02091b;opacity:0}
+#lock{position:fixed;right:1%;top:12%;font-size:1.8vmin;padding:.85vmin}
+#aim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 4px #111;font-size:3vmin;pointer-events:none}
+#toast,#prompt,#hud{pointer-events:none}
+body[data-mode=menu] #lock{top:3%}
+#keys{font-size:1.78vmin}
+#poise{position:absolute;right:0;top:111%;width:39%;height:3vmin;line-height:3vmin;text-align:center;background:linear-gradient(90deg,#ab762c var(--left),#0a1426dd 0);border-bottom:1px solid #ffdb87;font-size:1.78vmin;letter-spacing:.08em;color:white}
+#poise.broken{background:linear-gradient(90deg,#bb3748 var(--left),#0a1426 0)}
+#wards{top:179%}
+/* 听刃 */
+:root{--gold:#f2d69c;--jade:#87f3de;--night:#07152bde}
+button{transition:background .16s,color .16s,border-color .16s}
+button:focus-visible{outline:2px solid white;outline-offset:2px}
+body[data-mode=menu] #veil{background:linear-gradient(90deg,#06142be6,transparent 54%),linear-gradient(transparent 54%,#081025ed)}
+body[data-mode=menu] #panel{width:50vmin;top:5%;left:6%}
+body[data-mode=menu] h1{margin:1.6vmin 0 3vmin}
+body[data-mode=menu] #go{width:41vmin;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
+#tour,#train{margin-top:1.2vmin;padding:1.15vmin 0;letter-spacing:.12em;width:20vmin;color:var(--gold)}
+#train{margin-left:1vmin}
+body:not([data-mode=menu]) #train{display:none}
+#foename{right:5%;bottom:31%;font-size:3.7vmin}
+#armory{bottom:9%;right:5%;color:var(--gold)}
+#rack{gap:.65vmin}
+#rack button{width:8.7vmin;height:10.3vmin;position:relative;padding:.5vmin .1vmin;font-size:1.95vmin;border-color:#dbbb794d;background:linear-gradient(155deg,#193149f2,#061226e8);color:#e7dec7}
+#rack svg{display:block;margin:0 auto .25vmin;width:5.6vmin;height:5.6vmin;fill:currentColor}
+#rack button span{position:absolute;left:.6vmin;top:.36vmin;font:1.5vmin Georgia;opacity:.72}
+#rack button.selected{color:#132239;background:linear-gradient(120deg,#fff1c4,#d7ae6d);border-color:#fff6c2}
+#rack button:hover:not(.selected){background:#285462;border-color:#9efbe5}
+#moves,#technique{display:block;margin:0 0 1vmin auto;line-height:1.3;text-shadow:0 1px 4px #041024;background:none;padding:0}
+#moves{font-size:2.15vmin;color:#ffdf99}
+#technique{font-size:1.85vmin;color:#e2f9f8}
+body[data-mode=over] #armory{display:block;bottom:10%}
+body[data-mode=over] #veil{background:linear-gradient(90deg,#05172edb,transparent 68%),linear-gradient(transparent 50%,#02112bea)}
+body[data-mode=over] #panel,body[data-mode=pause] #panel{top:18%;width:48vmin;padding:3vmin;left:7%;background:linear-gradient(135deg,#08182ff2,#060e20dd);border-color:#dbb3688c}
+body:not([data-mode=menu]) #desc{margin:1.4vmin 0 2vmin}
+#again,#back{font-size:1.9vmin;margin:1.3vmin .4vmin 0;padding:1vmin 1.4vmin}
+#recap{margin:1.7vmin auto .3vmin;line-height:1.65;color:#bbe8de;letter-spacing:.05em;font-size:1.9vmin}
+#hud{top:3.1%;width:79%;left:10.5%}
+#health{float:right;color:#c4f5ed;font:2.1vmin/3.6vmin Georgia}
+#hud article i{background:#040b18d9;position:relative;height:1.35vmin;box-shadow:0 1px 7px #0009}
+#hud article i::after{position:absolute;inset:0;content:"";background:repeating-linear-gradient(90deg,transparent 0 9.7%,#17233680 9.7% 10%)}
+#skills{position:absolute;top:179%;left:0;display:flex;gap:.7vmin}
+#skills span{font:1.8vmin/2.85vmin "Microsoft YaHei",sans-serif;color:#bff8ea;background:#061125cf;padding:0 1vmin;position:relative;font-variant-numeric:tabular-nums}
+#skills span:after{content:'';position:absolute;bottom:0;left:0;background:currentColor;height:2px;width:var(--pct)}
+#skills span.spent{color:#ffc796}
+#load,#poise{font-size:1.85vmin}
+#score{font-size:3.5vmin}
+#cue,#floaters,#timing,#tint{position:fixed;pointer-events:none}
+#cue{width:6.8vmin;height:6.8vmin;border-radius:50%;transform:translate(-50%,-50%);text-align:center;color:var(--tell);background:radial-gradient(#0c1222f7 51%,#07091570 69%,transparent 71%);font:bold 3vmin/6.8vmin KaiTi,serif;filter:drop-shadow(0 .25vmin .55vmin #020813)}
+#cue svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:#ffffff46;stroke-width:2}
+#cue #clockRing{stroke:var(--tell);stroke-width:4;stroke-linecap:round;stroke-dasharray:100}
+#cue.now{box-shadow:0 0 2.8vmin var(--tell);background:var(--tell);color:#221226}
+#cue.now #clockRing{stroke:white}
+#cue.off{border-radius:2px;width:auto;padding:0 1.4vmin;font-size:2.4vmin;background:#091020da}
+#cue.off svg{display:none}
+#floaters,#tint{inset:0;overflow:hidden}
+#floaters div{position:absolute;white-space:nowrap;transform:translate(-50%,-50%);text-shadow:0 1px 2px #000,0 2px 6px #04152a;font:bold 3.4vmin/1.2 KaiTi,serif;color:var(--gold)}
+#floaters .light{font-size:2.55vmin;color:#ffe5ac}
+#floaters .hurt{color:#ffafa3;font-size:3.8vmin}
+#floaters .hit{color:#b5fff6}
+#floaters .fin{font-size:4.65vmin;color:#fff3c2}
+#tint{opacity:0;box-shadow:inset 0 0 10vmin var(--flash)}
+#toast{top:17%;font-size:3.65vmin;letter-spacing:.09em}
+#prompt{font-size:2.38vmin;bottom:9%}
+#drills{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);padding:.55vmin 1.4vmin;color:#bff8ea;background:var(--night);font-size:1.85vmin}
+#timing{top:25%;left:50%;transform:translateX(-50%);background:#051328db;padding:.6vmin 1.6vmin;color:#fff0c4;font-size:2.2vmin}
+body:not([data-mode=fight]) #cue,body:not([data-mode=fight]) #timing,body:not([data-mode=fight]) #drills,body:not([data-mode=fight]) #aim{display:none}
+body[data-mode=over] #floaters,body[data-mode=pause] #floaters{display:none}
+@media(pointer:coarse){#prompt{bottom:4%}#drills{bottom:11%}#pad{pointer-events:none}#pad button{pointer-events:auto}#rack button span{display:none}}
+@media(max-aspect-ratio:7/5){#rack button{width:7.4vmin}#armory{right:2%}#panel{left:3%!important}#keys{font-size:1.55vmin}#foename{bottom:32%}}
+
+
+#inspect{position:fixed;bottom:9.5%;left:calc(6% + 9vmin);width:32vmin;border:none;border-block:1px solid #f4dc9266;color:#ffde9d;padding:1vmin 0}
+body:not([data-mode=menu]) #inspect,.gallery #inspect,.gallery #panel,.gallery #foename,.gallery #keys,.gallery #lock,.gallery #sound,.gallery:not(.previewPlayer) #armory,.gallery #moves,.gallery #technique{display:none}
+#showroom{position:fixed;inset:0;cursor:grab}
+#showroom:active{cursor:grabbing}
+#showroom aside{position:absolute;left:7%;top:18%;pointer-events:none;text-shadow:0 2px 5px #0009}
+#heroTag{font:2.4vmin Georgia,"Microsoft YaHei";color:#ffdc9b;letter-spacing:.25em}
+#heroTitle{font:10vmin/1.32 ink,KaiTi,"Microsoft YaHei";margin:1.8vmin 0;letter-spacing:.09em}
+#heroLore{font:3.5vmin KaiTi;color:#ffe2a2;border-top:1px solid #ffcf7d66;padding:2vmin 0}
+#heroInfo,#heroNumbers{line-height:2;max-width:42vmin;letter-spacing:.06em}
+#heroNumbers{font-size:1.8vmin;color:#bcdee8}
+#roster{position:absolute;left:7%;bottom:15%;display:flex;gap:.55vmin}
+#roster button{padding:1.4vmin 2vmin}
+#roster .current{background:#f3dbab;color:#102434}
+#return,#zoom{position:absolute;top:5%;right:5%;font-size:2vmin;padding:1.12vmin 2vmin}
+#zoom{right:calc(5% + 16vmin)}
+#showroom footer{position:absolute;left:7%;bottom:8%;letter-spacing:.15em;color:#d7dacd;font-size:1.78vmin}
+.gallery #armory{z-index:3;bottom:4%;right:3%}
+.gallery #rack button{height:7.8vmin;width:7.4vmin;font-size:1.65vmin}
+.gallery #rack svg{height:4.1vmin}
+body.gallery #veil{background:linear-gradient(90deg,#050e24e8,transparent 54%),linear-gradient(transparent 79%,#0b1226d9)}
+@media(max-aspect-ratio:7/5){#roster{bottom:21%}.gallery #rack button{width:6.1vmin}#showroom footer{bottom:16%}}
+
+#prompt[data-type=counter]{color:var(--fin);font-size:2.72vmin;border:1px solid currentColor;box-shadow:0 3px 17px #07162988;background:linear-gradient(90deg,#051425df,#102642ef,#051425df);padding:.75vmin 2.4vmin}
+#prompt[data-type=counter]::after{height:.46vmin;bottom:-.52vmin}
+#prompt[data-type=counter]::before{content:'◆';margin-right:1.1vmin;font-size:1.55vmin;vertical-align:.37vmin}
+#technique{font-size:1.76vmin}
+
+#artInfo,#heroArt{color:#a7ffec;font-size:1.85vmin;line-height:1.72;text-shadow:0 1px 4px #041024;margin-bottom:.7vmin}
+#heroArt{max-width:43vmin;margin-top:1vmin}
+.gallery #artInfo{display:none}
+#skills #artTime:not(.spent){background:linear-gradient(100deg,#0c3f43ef,#12313fe3);color:#a9fff3}
+#skills{white-space:nowrap}
+#pad #artPad{border-color:#a0ffed;color:#c8fffc;background:#0c6468e6}
+#pad #artPad.spent{border-color:#a6b8bdaa;background:#061125ab;color:#ccd8dc}
+#pad button:nth-child(7){background:#1f746fc4}
+@media(pointer:coarse){#artInfo{font-size:2vmin}#skills span{font-size:1.94vmin}}
+.skillDesc{margin-top:1.1vmin;color:#acfff1;font-size:1.72vmin;letter-spacing:.01em;white-space:nowrap}
+
+#chapters{display:flex;gap:1.2vmin;margin-bottom:.55vmin}
+#chapters button{padding:1.05vmin .25vmin;flex:1;font-size:2.04vmin;color:#cee3ec;border-color:#ffd38952;letter-spacing:.1em;background:#09182bcc}
+#chapters .active{background:linear-gradient(113deg,#ffebc3,#edbe79);color:#2e1a14;font-weight:bold;box-shadow:0 0 18px #ffc77628}
+body[data-mode=menu] h1{font-size:12.5vmin;margin:.65vmin 0 1.8vmin}
+body[data-mode=menu] #panel{top:3.3%;width:49vmin}
+#rack button{width:7.28vmin;font-size:1.76vmin;height:9.2vmin}
+#rack button:nth-child(n+8):not(.selected){border-color:#f0d38e9a;color:#ffe3ac;background:linear-gradient(140deg,#633528df,#191225ee)}
+#rack svg{height:4.76vmin;width:4.76vmin}
+#rack{gap:.47vmin}
+#armory{bottom:8%;right:3.6%}
+#foename{bottom:29%;right:4%}
+#phase{position:absolute;right:0;top:241%;font:2.04vmin KaiTi;color:#ffebbf;background:linear-gradient(90deg,transparent,#06142ee3);padding:.42vmin .68vmin .42vmin 3.2vmin;letter-spacing:.08em}
+#phase.enraged{color:#ffaf7d;border-right:.26vmin solid #ff9658}
+#roster{bottom:19%;display:grid;grid-template-columns:repeat(4,9.7vmin)}
+#roster button{font-size:1.96vmin;padding:1vmin .08vmin}
+#showroom aside{top:12%}
+#showroom footer{bottom:10%}
+@media(max-aspect-ratio:3/2){#rack button{width:6.44vmin;font-size:1.62vmin}#armory{right:1%}#roster{bottom:20%}#showroom aside{top:8%}}
+
+#battle{display:block;margin:1vmin auto 0;width:40.6vmin;padding:1.04vmin 0;letter-spacing:.16em;font-size:2.16vmin;color:#adfff3;border-color:#8de4d188;background:linear-gradient(105deg,#102c3ade,#134641e8)}
+#battle:hover{background:#116668}
+body:not([data-mode=menu]) #battle,.royale #armory,.royale #foename,.royale #wards,.royale #phase,.royale #lesson,.royale #chapters,.royale #rank,.royale #pick,.royale #train,.royale #tour,body:not([data-mode=fight]) #battleUI{display:none!important}
+#battleUI{position:fixed;inset:0;pointer-events:none}
+#battleUI #radar{position:absolute;inset:auto auto 11% 3.5%;width:19vmin;height:19vmin;border:1px solid #b3f6f188;border-radius:50%;background:#031226bb}
+#battleUI button{position:absolute;pointer-events:auto;font-size:1.85vmin;padding:.88vmin 1.25vmin;z-index:3}
+#target{right:1%;top:19%}
+#swap{bottom:16%;left:50%;transform:translateX(-50%);color:#ffe1a6}
+#battleFeed{position:absolute;top:25%;left:5%;font-size:1.8vmin;white-space:pre-line;color:#ffe6be;line-height:1.7;text-shadow:0 1px 3px #000}
+#zoneTxt{position:absolute;bottom:7%;left:4%;padding:.3vmin .82vmin;background:#061626c9;color:#87ffe4;font-size:1.84vmin}
+#zoneTxt.out{background:#b62e30}
+body[data-mode=menu] h1{font-size:11.8vmin;margin:.4vmin 0 1.5vmin}
+#inspect{bottom:7.2%}
+#rank{margin-top:.68vmin}
+#roster button{padding:1vmin .1vmin}
+@media(pointer:coarse){#battleUI #radar{bottom:24%}#zoneTxt{bottom:20%}#battleFeed{top:24%}#swap{bottom:20%}}
+
+.plate{position:absolute;transform:translate(-50%,-100%);text-align:center;color:#fff6e1;min-width:6.3vmin;font-size:1.45vmin;line-height:1.35;text-shadow:0 1px 2px #000;background:#181522b3;padding:0 .42vmin .18vmin;letter-spacing:.12em}
+.plate.marked{color:#ffdd91;outline:1px solid #f6c277}
+.plate:before,.plate:after{content:"";position:absolute;left:0;top:100%;width:100%;height:.4vmin;background:linear-gradient(90deg,#f9857f var(--hp),#301622 var(--hp))}
+.plate:after{top:calc(100% + .4vmin);height:.25vmin;background:linear-gradient(90deg,#9fe2ff var(--armor),#152638 var(--armor))}
+
+#gifts{position:absolute;left:10%;top:19%;display:flex;gap:.42vmin;flex-wrap:wrap;max-width:31vw}
+#gifts span{font-size:1.7vmin;line-height:1.75;color:var(--tone);background:#07131ef0;border-left:.35vmin solid var(--tone);padding:0 .8vmin;font-weight:600;font-variant-numeric:tabular-nums}
+#battleFeed{top:28%;max-width:29vw}
+body.royale[data-mode=pause] #panel{top:13%}
+body.royale[data-mode=pause] #desc{line-height:1.66}
+</style>
+<body><button id="lock">F · 锁定</button><div id="aim" hidden>⊕</div><div id="film"></div><div id="armory"><div id="artInfo"></div><div id="technique"></div><div id="moves"></div><div id="rack"></div></div><div id="veil"></div><section id="hud" hidden><article><strong>白龙 · GPT</strong><span id="health"></span><i><b id="blue"></b></i></article><div id="score"></div><article><strong id="enemy"></strong><i><b id="red"></b></i></article><div id="phase" hidden></div><div id="load"></div><div id="skills"><span id="guardTime"></span><span id="evadeTime"></span><span id="artTime"></span></div><div id="poise"></div><div id="wards"><span id="steel"></span><span id="fire"></span></div></section>
+<div id="panel"><div id="sub">镜 湖 夜 战</div><h1 id="title">斩域</h1><nav id="chapters"><button>三境试剑　T</button><button>桃园三关　B</button></nav><nav id="pick"><button>赤鸦</button><button>双子星</button><button>绯花</button></nav><div id="desc">三局两胜　·　十兵</div><div id="lesson">正面削韧 · 破防后连击<br>金刀 · 弹刀　　红刀 · 完美闪避</div><button id="go">拔 刀 入 阵</button><br><button id="tour">三 境 连 战</button><button id="train">演 武 场</button><button id="battle">七 人 大 逃 杀　·　N</button><div id="rank"></div><div id="recap" hidden></div><button hidden id="again">重新挑战</button><button hidden id="back">返回标题</button></div>
+<div id="foename"></div><div id="tint"></div><div id="cue" hidden><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle id="clockRing" cx="30" cy="30" r="26" pathLength="100"/></svg><span id="cueText"></span></div>
+<div id="battleUI" hidden><canvas id="radar" width="184" height="184"></canvas><div id="zoneTxt"></div><div id="gifts"></div><div id="battleFeed"></div><button id="swap" hidden></button><button id="target">切换目标 · C</button></div><div id="floaters"></div><button id="drills" hidden></button><div id="timing" hidden></div><div id="toast"></div><div id="prompt"></div><div id="keys">WASD 移动　　J / 左键 斩击　　L / 右键 弹刀　　K / 空格 闪避　　E / 中键 技能　　F 视角　　P 暂停</div><button id="pause" hidden>Ⅱ</button><button id="sound">声音 开</button><div id="pad" hidden></div>
+<button id="inspect">角 色 鉴 赏　·　V</button>
+<section hidden id="showroom"><aside><div id="heroTag"></div><div id="heroTitle"></div><div id="heroLore"></div><div id="heroInfo"></div><div id="heroNumbers"></div><div id="heroArt"></div></aside>
+<nav id="roster"><button>白龙</button><button>赤鸦</button><button>双子星</button><button>绯花</button><button>刘备</button><button>关羽</button><button>张飞</button></nav><footer>拖动旋转　·　滚轮缩放　·　左右切换</footer><button id="zoom">远近切换</button><button id="return">返回标题</button></section>
+<script>GAMEJS</script></body></html>
